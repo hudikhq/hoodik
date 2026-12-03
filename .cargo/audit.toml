@@ -15,16 +15,4 @@ ignore = [
   # rustflag is +simd128 for wasm). Revisit when moving to dalek 5.x (>= 5.1.0)
   # or if the toolchain or build flags change.
   "RUSTSEC-2026-0620",
-
-  # libcrux-sha3 0.0.9, used only through libcrux-ml-kem 0.0.9 in cryptfns.
-  # The advisory states it does not affect libcrux-ml-kem: the bug is in the
-  # portable incremental Shake128Xof/Shake256Xof::squeeze API, which Hoodik
-  # does not call. Revisit with the libcrux-ml-kem 0.0.10 bump.
-  "RUSTSEC-2026-0207",
-
-  # libcrux-sha3 0.0.9, AVX2 x4::shake256 panics on output lengths > 32 and
-  # not a multiple of 8. The advisory states ML-KEM always uses lengths that
-  # are multiples of 8, and Hoodik calls no libcrux-sha3 API directly.
-  # Revisit with the libcrux-ml-kem 0.0.10 bump.
-  "RUSTSEC-2026-0208",
 ]
