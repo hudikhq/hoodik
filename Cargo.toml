@@ -71,11 +71,17 @@ sea-orm-migration = { version = "^1.1", features = ["sqlx-postgres", "sqlx-sqlit
 rustls = { version = "^0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustls-pemfile = "^2"
 rcgen = "^0.14"
-rsa = { version = "^0.9", features = ["sha2"] }
+# 0.10 patches RUSTSEC-2023-0071. PKCS#1 v1.5 is the `pkcs1v15` feature.
+# `sha2` is a normal dependency (re-exported), not a feature. Defaults keep
+# std, PKCS#1 PEM encoding, and the OS RNG.
+rsa = { version = "0.10", features = ["pkcs1v15"] }
 der = { version = "^0.6", features = ["derive", "oid", "alloc"] }
 base64 = "^0.21"
 hex = "^0.4"
-jsonwebtoken = { version = "^10", features = ["rust_crypto"] }
+# 12 drops the rsa 0.9 copy (RUSTSEC-2023-0071). There is no hmac-only
+# feature: `rust_crypto` also builds p256, p384, and ed25519-dalek.
+# auth installs an HS256 provider. `use_pem` is only for PEM key loaders.
+jsonwebtoken = { version = "^12", default-features = false }
 
 # HTTP client
 reqwest = "^0.12"

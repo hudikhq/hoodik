@@ -13,12 +13,19 @@ use rsa::{
     pss::{Signature, SigningKey, VerifyingKey},
     sha2::{Digest, Sha256},
     signature::{RandomizedSigner, SignatureEncoding, Verifier},
-    Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey,
+    Pkcs1v15Encrypt,
 };
 
 pub use rsa::traits::PublicKeyParts;
-pub type PrivateKey = RsaPrivateKey;
-pub type PublicKey = RsaPublicKey;
+pub type PrivateKey = rsa::PrivateKey;
+pub type PublicKey = rsa::PublicKey;
+
+/// `rand::thread_rng` is rand 0.8 (`rand_core` 0.6). rsa 0.10 takes
+/// `rand_core` 0.10 (`TryCryptoRng`). `SysRng` is that, backed by the same
+/// OS CSPRNG, including the wasm `wasm_js` backend.
+fn os_rng() -> getrandom04::SysRng {
+    getrandom04::SysRng
+}
 
 /// PSS salt length: the maximum the modulus leaves room for. That was the
 /// rsa crate's default up to 0.8, so it is what every client has ever
@@ -31,9 +38,11 @@ fn pss_salt_len(key: &impl PublicKeyParts) -> usize {
 
 /// Generate fingerprint from private or public key
 pub fn fingerprint<T: PublicKeyParts>(key: T) -> CryptoResult<String> {
-    let n = key.n().to_bytes_be();
+    // Trimmed big-endian modulus, no leading zeros. Same bytes as
+    // `num_bigint::BigUint::to_bytes_be` on rsa 0.9.
+    let n = key.n().to_be_bytes_trimmed_vartime();
 
-    Ok(sha256::digest(hex::encode(n.as_slice())))
+    Ok(sha256::digest(hex::encode(n.as_ref())))
 }
 
 /// Operations performed with a private key
@@ -47,7 +56,7 @@ pub mod private {
 
     /// Generate a new private key.
     pub fn generate() -> CryptoResult<PrivateKey> {
-        RsaPrivateKey::new(&mut rand::thread_rng(), 2048).map_err(Error::from)
+        PrivateKey::new(&mut os_rng(), 2048).map_err(Error::from)
     }
 
     /// Convert a private key to string
@@ -60,7 +69,7 @@ pub mod private {
     /// Generate a new private key from string
     pub fn from_str(input: &str) -> CryptoResult<PrivateKey> {
         let input = input.replace("\r\n", "\n");
-        RsaPrivateKey::from_pkcs1_pem(&input).map_err(Error::from)
+        PrivateKey::from_pkcs1_pem(&input).map_err(Error::from)
     }
 
     /// Sign raw bytes with a private key. Returns a base64-encoded signature.
@@ -69,7 +78,7 @@ pub mod private {
     pub fn sign_with_bytes(message: &[u8], key: PrivateKey) -> CryptoResult<String> {
         let salt_len = pss_salt_len(&key);
         let signing_key = SigningKey::<Sha256>::new_with_salt_len(key, salt_len);
-        let mut rng = rand::thread_rng();
+        let mut rng = os_rng();
         let signature = signing_key.try_sign_with_rng(&mut rng, message)?;
 
         Ok(crate::base64::encode(signature.to_bytes()))
@@ -92,15 +101,20 @@ pub mod private {
         sign_with_bytes(message, key)
     }
 
-    /// Decrypt some data with private key
+    /// Decrypt some data with private key.
+    ///
+    /// PKCS#1 v1.5 in rsa 0.10 uses implicit rejection. A ciphertext of the
+    /// right length under the wrong key, or with broken padding, can come
+    /// back as synthetic plaintext rather than an error. `Ok` is not proof
+    /// the ciphertext was made for this key. A wrong length still errors.
     pub fn decrypt_with(data: &[u8], key: PrivateKey) -> CryptoResult<Vec<u8>> {
         key.decrypt(Pkcs1v15Encrypt, data).map_err(Error::from)
     }
 
     /// Decrypt some data with private key (pkcs1_oaep)
     pub fn decrypt_oaep_with(data: &[u8], key: PrivateKey) -> CryptoResult<Vec<u8>> {
-        let mut rng = rand::thread_rng();
-        key.decrypt_blinded(&mut rng, Oaep::new::<Sha256>(), data)
+        let mut rng = os_rng();
+        key.decrypt_blinded(&mut rng, Oaep::<Sha256>::new(), data)
             .map_err(Error::from)
     }
 
@@ -161,7 +175,7 @@ pub mod public {
     /// Generate a public key from string
     pub fn from_str(input: &str) -> CryptoResult<PublicKey> {
         let input = input.replace("\r\n", "\n");
-        RsaPublicKey::from_pkcs1_pem(&input).map_err(Error::from)
+        PublicKey::from_pkcs1_pem(&input).map_err(Error::from)
     }
 
     /// PKCS#1 DER bytes of the public key — the raw octet string the
@@ -177,7 +191,7 @@ pub mod public {
     /// Inverse of [`to_pkcs1_der`]: rebuild the armored PEM from the stored
     /// PKCS#1 DER so a superseded RSA key can be re-loaded for verification.
     pub fn pem_from_pkcs1_der(der: &[u8]) -> CryptoResult<String> {
-        RsaPublicKey::from_pkcs1_der(der)
+        PublicKey::from_pkcs1_der(der)
             .map_err(Error::from)?
             .to_pkcs1_pem(LineEnding::LF)
             .map_err(Error::from)
@@ -220,15 +234,15 @@ pub mod public {
 
     /// Encrypt a message with public key
     pub fn encrypt_with(data: &[u8], key: PublicKey) -> CryptoResult<Vec<u8>> {
-        let mut rng = rand::thread_rng();
+        let mut rng = os_rng();
         key.encrypt(&mut rng, Pkcs1v15Encrypt, data)
             .map_err(Error::from)
     }
 
     /// Encrypt a message with public key (pksc1_oaep)
     pub fn encrypt_oaep_with(data: &[u8], key: PublicKey) -> CryptoResult<Vec<u8>> {
-        let mut rng = rand::thread_rng();
-        key.encrypt(&mut rng, Oaep::new::<Sha256>(), data)
+        let mut rng = os_rng();
+        key.encrypt(&mut rng, Oaep::<Sha256>::new(), data)
             .map_err(Error::from)
     }
 
@@ -556,9 +570,12 @@ Rp/vTZJD4LIeR91o55BWr+NLY2I52eSY6QIDAQAB
     fn golden_key_parts() {
         let key = private::from_str(TEST_PRIVATE_KEY).unwrap();
         assert_eq!(key.size(), 256);
-        assert_eq!(key.e().to_bytes_be(), vec![1, 0, 1]);
-        assert_eq!(key.n().to_bytes_be().len(), 256);
-        assert_eq!(key.n().to_bytes_be()[0], 0xb0);
+        // `to_bytes_be` was `BigUint`. 0.10's equivalent is the trimmed
+        // big-endian encoding (no leading zeros).
+        assert_eq!(key.e().to_be_bytes_trimmed_vartime().to_vec(), vec![1, 0, 1]);
+        let n = key.n().to_be_bytes_trimmed_vartime();
+        assert_eq!(n.len(), 256);
+        assert_eq!(n[0], 0xb0);
     }
 
     #[test]
@@ -613,5 +630,191 @@ Rp/vTZJD4LIeR91o55BWr+NLY2I52eSY6QIDAQAB
         let signature = Signature::try_from(sig_bytes.as_slice()).unwrap();
         let strict_digest_salt = VerifyingKey::<Sha256>::new_with_salt_len(key, 32);
         assert!(strict_digest_salt.verify(b"x", &signature).is_err());
+    }
+
+    #[test]
+    fn fresh_2048_roundtrip_fingerprint_and_width() {
+        let private_key = private::generate().unwrap();
+        assert_eq!(private_key.size() * 8, 2048);
+        assert_eq!(private_key.size(), 256);
+
+        let public_key = public::from_private(&private_key).unwrap();
+        assert_eq!(
+            fingerprint(private_key.clone()).unwrap(),
+            fingerprint(public_key.clone()).unwrap()
+        );
+
+        let signature = private::sign_with_bytes(b"fresh", private_key.clone()).unwrap();
+        assert_eq!(crate::base64::decode(&signature).unwrap().len(), 256);
+        public::verify_with_bytes(b"fresh", &signature, public_key.clone()).unwrap();
+
+        let pkcs1 = public::encrypt_with(b"pkcs1", public_key.clone()).unwrap();
+        assert_eq!(pkcs1.len(), 256);
+        assert_eq!(
+            private::decrypt_with(&pkcs1, private_key.clone()).unwrap(),
+            b"pkcs1"
+        );
+
+        let oaep = public::encrypt_oaep_with(b"oaep", public_key).unwrap();
+        assert_eq!(oaep.len(), 256);
+        assert_eq!(private::decrypt_oaep_with(&oaep, private_key).unwrap(), b"oaep");
+    }
+
+    /// rsa 0.10 PKCS#1 v1.5 decrypt uses implicit rejection. A right-length
+    /// ciphertext with broken padding returns either an error or synthetic
+    /// plaintext. It must not return the original message.
+    #[test]
+    fn pkcs1_v15_corrupt_ciphertext_is_not_the_plaintext() {
+        let private_key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        let public_key = public::from_private(&private_key).unwrap();
+        let original = b"original plaintext";
+        let ct = public::encrypt_with(original, public_key).unwrap();
+        let mut corrupt = ct;
+        corrupt[10] ^= 0x01;
+        match private::decrypt_with(&corrupt, private_key) {
+            Ok(v) => assert_ne!(v, original),
+            Err(_) => {}
+        }
+    }
+
+    /// A 0.10 PSS-SHA256 signature (max salt, 222 bytes on a 2048-bit key)
+    /// verifies in OpenSSL, and OpenSSL PKCS#1 v1.5 / OAEP-SHA256 ciphertexts
+    /// decrypt here. Skips when `openssl` is not on `PATH`.
+    #[test]
+    fn openssl_pss_and_ciphertexts_interop() {
+        let openssl = std::process::Command::new("openssl")
+            .arg("version")
+            .output();
+        let Ok(version) = openssl else {
+            eprintln!("openssl not on PATH, skipping");
+            return;
+        };
+        if !version.status.success() {
+            eprintln!("openssl not on PATH, skipping");
+            return;
+        }
+
+        let private_key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        let public_pem = public::to_string(&public::from_private(&private_key).unwrap()).unwrap();
+        let message = b"openssl interop message";
+        let signature = crate::base64::decode(
+            &private::sign_with_bytes(message, private_key.clone()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(signature.len(), 256);
+
+        let dir = std::env::temp_dir().join(format!(
+            "hoodik-rsa-openssl-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let pub_path = dir.join("pub.pem");
+        let spki_path = dir.join("spki.pem");
+        let msg_path = dir.join("msg.bin");
+        let sig_path = dir.join("sig.bin");
+        let ct_pkcs1 = dir.join("pkcs1.bin");
+        let ct_oaep = dir.join("oaep.bin");
+        std::fs::write(&pub_path, &public_pem).unwrap();
+        std::fs::write(&msg_path, message).unwrap();
+        std::fs::write(&sig_path, &signature).unwrap();
+
+        // The crate emits PKCS#1 `BEGIN RSA PUBLIC KEY`. pkeyutl -pubin wants SPKI.
+        let convert = std::process::Command::new("openssl")
+            .args(["rsa", "-RSAPublicKey_in", "-pubout", "-in"])
+            .arg(&pub_path)
+            .arg("-out")
+            .arg(&spki_path)
+            .output()
+            .unwrap();
+        assert!(
+            convert.status.success(),
+            "openssl rsa -pubout failed: {}",
+            String::from_utf8_lossy(&convert.stderr)
+        );
+
+        let verify = std::process::Command::new("openssl")
+            .args([
+                "pkeyutl",
+                "-verify",
+                "-pubin",
+                "-inkey",
+            ])
+            .arg(&spki_path)
+            .arg("-sigfile")
+            .arg(&sig_path)
+            .arg("-in")
+            .arg(&msg_path)
+            .args([
+                // `-digest` hashes the message (`-pkeyopt digest:` only names
+                // the PSS hash and would treat the file as an already-hashed digest).
+                "-rawin",
+                "-digest",
+                "sha256",
+                "-pkeyopt",
+                "rsa_padding_mode:pss",
+                "-pkeyopt",
+                "rsa_pss_saltlen:222",
+                "-pkeyopt",
+                "rsa_mgf1_md:sha256",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            verify.status.success(),
+            "openssl pss verify failed: {}",
+            String::from_utf8_lossy(&verify.stderr)
+        );
+
+        let enc_pkcs1 = std::process::Command::new("openssl")
+            .args(["pkeyutl", "-encrypt", "-pubin", "-inkey"])
+            .arg(&spki_path)
+            .arg("-in")
+            .arg(&msg_path)
+            .arg("-out")
+            .arg(&ct_pkcs1)
+            .args(["-pkeyopt", "rsa_padding_mode:pkcs1"])
+            .output()
+            .unwrap();
+        assert!(
+            enc_pkcs1.status.success(),
+            "openssl pkcs1 encrypt failed: {}",
+            String::from_utf8_lossy(&enc_pkcs1.stderr)
+        );
+        let pkcs1 = std::fs::read(&ct_pkcs1).unwrap();
+        assert_eq!(
+            private::decrypt_with(&pkcs1, private_key.clone()).unwrap(),
+            message
+        );
+
+        let enc_oaep = std::process::Command::new("openssl")
+            .args(["pkeyutl", "-encrypt", "-pubin", "-inkey"])
+            .arg(&spki_path)
+            .arg("-in")
+            .arg(&msg_path)
+            .arg("-out")
+            .arg(&ct_oaep)
+            .args([
+                "-pkeyopt",
+                "rsa_padding_mode:oaep",
+                "-pkeyopt",
+                "rsa_oaep_md:sha256",
+                "-pkeyopt",
+                "rsa_mgf1_md:sha256",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            enc_oaep.status.success(),
+            "openssl oaep encrypt failed: {}",
+            String::from_utf8_lossy(&enc_oaep.stderr)
+        );
+        let oaep = std::fs::read(&ct_oaep).unwrap();
+        assert_eq!(
+            private::decrypt_oaep_with(&oaep, private_key).unwrap(),
+            message
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

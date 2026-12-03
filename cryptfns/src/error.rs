@@ -75,6 +75,14 @@ impl From<SignatureError> for Error {
     }
 }
 
+impl From<ed25519_dalek::SignatureError> for Error {
+    fn from(error: ed25519_dalek::SignatureError) -> Self {
+        // rsa 0.10 re-exports signature 3. ed25519-dalek stays on signature 2,
+        // so the impl above no longer covers its verify and parse errors.
+        Error::SignatureError(SignatureError::from_source(error))
+    }
+}
+
 impl From<FromUtf8Error> for Error {
     fn from(error: FromUtf8Error) -> Self {
         Error::FromUtf8Error(error)
