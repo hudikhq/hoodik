@@ -122,16 +122,16 @@ fn email_rule_ignores_none() {
     assert_eq!(item.email, None);
 }
 
-/// `idna` 0.2.3 maps `xn--example-.org` to `example.org` (RUSTSEC-2024-0421).
-/// validr 0.3.1 therefore accepts the address.
+/// idna 0.2.3 mapped `xn--example-.org` to `example.org`, so validr 0.3.1
+/// accepted it. idna 1 rejects that label (RUSTSEC-2024-0421).
 #[test]
-fn punycode_label_that_decodes_to_ascii_is_accepted_by_validr_0_3_1() {
-    let item = EmailOnly {
+fn punycode_label_that_decodes_to_ascii_is_rejected() {
+    let errors = EmailOnly {
         email: Some("spoof@xn--example-.org".to_string()),
     }
     .validate()
-    .expect("validr 0.3.1 accepts xn--example-.org");
-    assert_eq!(item.email.as_deref(), Some("spoof@xn--example-.org"));
+    .expect_err("idna 1 rejects xn--example-.org");
+    assert_eq!(codes(&errors, "email"), vec!["email".to_string()]);
 }
 
 #[test]
