@@ -35,7 +35,7 @@ serde_json = { workspace = true }
 # Incremental file hashing (RustCrypto, pure Rust, WASM-compatible)
 sha2 = "0.10"
 sha1 = "0.10"
-md-5 = "0.10"
+md-5 = "0.11"
 blake2 = "0.10"
 digest = "0.10"
 hex = "0.4"
