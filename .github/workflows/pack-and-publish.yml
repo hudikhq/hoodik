@@ -311,8 +311,21 @@ jobs:
       - name: Do a cargo check to force integration of frontend assets
         run: cargo check -p hoodik
 
-      - name: Verify the hoodik/src/client.rs
-        run: cat hoodik/src/client.rs
+      - name: Verify the generated client.rs
+        run: |
+          found=0
+          while IFS= read -r client_rs; do
+            found=1
+            cat "$client_rs"
+            if [ -d web/dist ] && grep -F -q '[(&str, &[u8]); 0]' "$client_rs"; then
+              echo "web/dist exists but the embedded client table is empty" >&2
+              exit 1
+            fi
+          done < <(find target -type f -path '*/build/hoodik-*/out/client.rs')
+          if [ "$found" -eq 0 ]; then
+            echo "generated client.rs not found under target/*/build/hoodik-*/out/" >&2
+            exit 1
+          fi
 
       - name: Cross compile
         run: cross build --bin ${{ env.handle }} --release --target ${{ matrix.target }} -v
