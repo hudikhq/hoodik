@@ -1427,7 +1427,7 @@ dependencies = [
  "aegis",
  "argon2",
  "ascon-aead",
- "base64 0.21.7",
+ "base64 0.23.1",
  "chacha20poly1305",
  "console_error_panic_hook",
  "crc",
@@ -1935,7 +1935,7 @@ version = "1.0.1"
 dependencies = [
  "actix-multipart",
  "actix-web",
- "base64 0.21.7",
+ "base64 0.23.1",
  "cryptfns",
  "glob",
  "handlebars",
@@ -2098,7 +2098,7 @@ version = "1.0.0"
 dependencies = [
  "actix-web",
  "async-trait",
- "base64 0.21.7",
+ "base64 0.23.1",
  "chrono",
  "config",
  "error",
