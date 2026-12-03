@@ -40,7 +40,7 @@ chacha20poly1305 = "0.10.1"
 aegis = { version = "0.9" }
 ed25519-dalek = { version = "^2", features = ["rand_core", "pkcs8", "pem"] }
 x25519-dalek = { version = "^2", features = ["static_secrets"] }
-pkcs8 = { version = "^0.10", features = ["pem", "alloc"] }
+pkcs8 = { version = "^0.11", features = ["pem", "alloc"] }
 hkdf = "^0.12"
 hmac = "^0.12"
 sha2 = "^0.10"
