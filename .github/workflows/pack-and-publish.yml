@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Get the previous tag
         id: prev-tag
@@ -158,7 +158,7 @@ jobs:
     needs: meta
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
@@ -246,7 +246,7 @@ jobs:
             arch: "arm64"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Install Rust the hard way rather than using a GH Action because the action doesn't work inside a Docker container.
       # Cargo cross "requires a rustup installation of Rust", an O/S package provided Rust won't
@@ -437,7 +437,7 @@ jobs:
           echo "OS_NAME=$OS_NAME" >> $GITHUB_ENV
           echo "OS_REL=$OS_REL" >> $GITHUB_ENV
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download changelog
         uses: ./.github/actions/retry-download-artifact
@@ -725,7 +725,7 @@ jobs:
             target: "aarch64-unknown-linux-musl"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Print platform details
         # Disable default use of bash -x for easier to read output in the log
@@ -851,7 +851,7 @@ jobs:
       published: ${{ steps.publish.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Log into Docker Hub
         uses: docker/login-action@v3
