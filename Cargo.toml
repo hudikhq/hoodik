@@ -97,7 +97,7 @@ thiserror = "^1"
 dotenv = "^0.15"
 clap = { version = "^4", features = ["string"] }
 path-absolutize = "^3"
-fs4 = "^0.6"
+fs4 = "^1.1"
 pin-project = "^1"
 cached = "^0.43"
 strum = "0.24"
