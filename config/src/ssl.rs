@@ -26,7 +26,7 @@ pub struct SslConfig {
     ///
     /// *optional*
     ///
-    /// default: DATA_DIR/hoodik.crt.pem
+    /// default: CONFIG_DIR/hoodik.crt.pem, which is DATA_DIR/hoodik.crt.pem when CONFIG_DIR is unset
     pub cert_file: String,
 
     /// SSL_KEY_FILE: Location of the ssl key file, this will be loaded and setup on to the server
@@ -35,7 +35,7 @@ pub struct SslConfig {
     ///
     /// *optional*
     ///
-    /// default: DATA_DIR/hoodik.key.pem
+    /// default: CONFIG_DIR/hoodik.key.pem, which is DATA_DIR/hoodik.key.pem when CONFIG_DIR is unset
     pub key_file: String,
 }
 
@@ -43,9 +43,12 @@ impl SslConfig {
     pub(crate) fn new(app: &AppConfig, vars: &mut Vars) -> Self {
         let disabled = vars.var_default("SSL_DISABLED", false);
 
-        let cert_file =
-            vars.var_default("SSL_CERT_FILE", format!("{}/hoodik.crt.pem", app.data_dir));
-        let key_file = vars.var_default("SSL_KEY_FILE", format!("{}/hoodik.key.pem", app.data_dir));
+        let cert_file = vars.var_default(
+            "SSL_CERT_FILE",
+            format!("{}/hoodik.crt.pem", app.config_dir),
+        );
+        let key_file =
+            vars.var_default("SSL_KEY_FILE", format!("{}/hoodik.key.pem", app.config_dir));
 
         vars.panic_if_errors("SslConfig");
 

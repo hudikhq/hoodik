@@ -153,6 +153,11 @@ impl Vars {
         self.warnings.push(warning);
     }
 
+    /// Record a configuration error. `panic_if_errors` prints these and aborts.
+    pub(crate) fn add_error(&mut self, error: String) {
+        self.errors.push(error);
+    }
+
     /// Get all warnings
     pub(crate) fn get_warnings(&self) -> &[String] {
         &self.warnings
@@ -457,13 +462,15 @@ mod test {
 
         // Unset: stays None so only per-user quotas apply.
         assert_eq!(
-            vars.maybe_var::<u64>("STORAGE_INSTANCE_QUOTA_BYTES").maybe_get(),
+            vars.maybe_var::<u64>("STORAGE_INSTANCE_QUOTA_BYTES")
+                .maybe_get(),
             None
         );
 
         std::env::set_var("STORAGE_INSTANCE_QUOTA_BYTES", "1048576");
         assert_eq!(
-            vars.maybe_var::<u64>("STORAGE_INSTANCE_QUOTA_BYTES").maybe_get(),
+            vars.maybe_var::<u64>("STORAGE_INSTANCE_QUOTA_BYTES")
+                .maybe_get(),
             Some(1048576)
         );
 

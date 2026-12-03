@@ -12,8 +12,13 @@ COPY $BIN_DIR/hoodik /usr/local/bin
 
 COPY package/docker/entrypoint.sh /opt/
 
+# Default listener is HTTPS on 5443 with a self-signed certificate.
+# Set SSL_DISABLED=true for plain HTTP. HTTP_PORT / HTTP_ADDRESS override the
+# defaults below. They are not passed as -p / -a, because those flags win over
+# the environment.
 EXPOSE 5443/tcp
-ENV HOST 0.0.0.0
+ENV HTTP_ADDRESS 0.0.0.0
+ENV HTTP_PORT 5443
 ENV DATA_DIR "/data"
 ENV RUST_LOG "hoodik=debug,auth=debug,error=debug,entity=debug,storage=debug,context=debug,util=debug,cryptfns=debug,actix_web=debug"
 
@@ -21,5 +26,5 @@ ENV RUST_LOG "hoodik=debug,auth=debug,error=debug,entity=debug,storage=debug,con
 # foreground without the Docker argument "--init" (which is actually another
 # way of activating Tini, but cannot be enabled from inside the Docker image).
 ENTRYPOINT ["/sbin/tini", "--", "/opt/entrypoint.sh"]
-CMD ["/usr/local/bin/hoodik", "-a", "0.0.0.0", "-p", "5443"]
+CMD ["/usr/local/bin/hoodik"]
 

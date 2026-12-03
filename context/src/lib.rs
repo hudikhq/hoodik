@@ -51,7 +51,7 @@ impl Clone for Context {
 
 impl Context {
     pub async fn new(config: Config) -> AppResult<Context> {
-        let sqlite_file = format!("sqlite:{}/sqlite.db?mode=rwc", &config.app.data_dir);
+        let sqlite_file = config.app.sqlite_database_url();
 
         let db = match &config.app.database_url {
             Some(value) => Database::connect(value).await?,
@@ -101,6 +101,12 @@ impl Context {
         use migration::MigratorTrait;
 
         let mut config = Config::empty();
+        // The scratch directory stands in for DATA_DIR. Keep config files
+        // beside it even when the ambient environment set CONFIG_DIR, so a
+        // test does not create or write that directory.
+        if data_dir.is_some() {
+            config.app.config_dir = config.app.data_dir.clone();
+        }
         config.app.ensure_data_dir(data_dir.clone());
 
         if env_logger::try_init().is_ok() {
@@ -229,10 +235,7 @@ impl Context {
     }
 
     #[cfg(feature = "mock")]
-    async fn bootstrap_fresh_pg(
-        admin_url: &str,
-        slug_hint: Option<&str>,
-    ) -> DatabaseConnection {
+    async fn bootstrap_fresh_pg(admin_url: &str, slug_hint: Option<&str>) -> DatabaseConnection {
         use sea_orm::{ConnectionTrait, Statement};
 
         let slug_source = slug_hint
@@ -240,10 +243,20 @@ impl Context {
             .unwrap_or_else(|| format!("mock_{}", entity::Uuid::new_v4().simple()));
         let sanitized: String = slug_source
             .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' })
+            .map(|c| {
+                if c.is_ascii_alphanumeric() {
+                    c.to_ascii_lowercase()
+                } else {
+                    '_'
+                }
+            })
             .collect();
         let unique = entity::Uuid::new_v4().simple().to_string();
-        let db_name = format!("hoodik_test_{}_{}", &sanitized[..sanitized.len().min(32)], &unique[..8]);
+        let db_name = format!(
+            "hoodik_test_{}_{}",
+            &sanitized[..sanitized.len().min(32)],
+            &unique[..8]
+        );
 
         let admin = Database::connect(admin_url).await.unwrap();
         let backend = admin.get_database_backend();

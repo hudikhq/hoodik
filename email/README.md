@@ -10,11 +10,13 @@ In order to setup SMTP, its best to use some reputable service to send emails (G
 
 You will need to provide SMTP credentials through the `.env` file, or the ENV given to docker.
 
+`SMTP_USERNAME` and `SMTP_PASSWORD` are optional. Omit both to connect without authentication. Set both, or neither. TLS still follows `SMTP_PORT` and `SMTP_TLS_MODE`.
+
 ```env
 # MAILER_TYPE=smtp
 # SMTP_ADDRESS=smtp.gmail.com
-# SMTP_USERNAME="username@gmail.com"
-# SMTP_PASSWORD="generated-app-password"
+# SMTP_USERNAME="username@gmail.com" # Optional. Omit together with SMTP_PASSWORD for no authentication
+# SMTP_PASSWORD="generated-app-password" # Optional
 # SMTP_PORT=465 # Optional, default: 465
 # SMTP_TLS_MODE=implicit # Optional, values: starttls, implicit, none - auto-detected from port if not set
 # SMTP_DEFAULT_FROM_EMAIL="username@gmail.com"
