@@ -39,8 +39,8 @@ impl Sender {
                 app_version,
                 inner: Box::new(SmtpSender::new(
                     &c.address,
-                    &c.username,
-                    &c.password,
+                    c.username.as_deref(),
+                    c.password.as_deref(),
                     c.port,
                     &c.tls_mode,
                     &c.default_from,

@@ -18,37 +18,35 @@ pub struct SmtpSender {
 impl SmtpSender {
     pub fn new(
         address: &str,
-        username: &str,
-        password: &str,
+        username: Option<&str>,
+        password: Option<&str>,
         port: u16,
         tls_mode: &TlsMode,
         default_from: &str,
     ) -> AppResult<Self> {
-        let credentials = Credentials::new(username.to_string(), password.to_string());
-
-        let smtp = match tls_mode {
+        let mut transport = match tls_mode {
             TlsMode::StartTls => {
                 // STARTTLS - typically port 587
-                SmtpTransport::starttls_relay(address)?
-                    .port(port)
-                    .credentials(credentials)
-                    .build()
+                SmtpTransport::starttls_relay(address)?.port(port)
             }
             TlsMode::ImplicitTls => {
                 // Implicit TLS (wrapper mode) - typically port 465
-                SmtpTransport::relay(address)?
-                    .port(port)
-                    .credentials(credentials)
-                    .build()
+                SmtpTransport::relay(address)?.port(port)
             }
             TlsMode::None => {
                 // No TLS - typically port 25 (development only)
-                SmtpTransport::builder_dangerous(address)
-                    .port(port)
-                    .credentials(credentials)
-                    .build()
+                SmtpTransport::builder_dangerous(address).port(port)
             }
         };
+
+        if let (Some(username), Some(password)) = (username, password) {
+            if !username.is_empty() && !password.is_empty() {
+                transport = transport
+                    .credentials(Credentials::new(username.to_string(), password.to_string()));
+            }
+        }
+
+        let smtp = transport.build();
 
         smtp.test_connection()?;
 

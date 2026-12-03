@@ -197,13 +197,14 @@ impl<'ctx> Fs<'ctx> {
         Self { config }
     }
 
-    /// Local file system provider for rw operations on the
-    /// local machine filesystem.
+    /// Local filesystem for app files such as `settings.json`.
+    /// Uses `config_dir`, which is `data_dir` unless `CONFIG_DIR` is set.
+    /// Encrypted blobs stay on `data_dir` via the storage provider.
     pub fn local<'provider>(&self) -> impl FsProviderContract + 'provider
     where
         'ctx: 'provider,
     {
-        self.local_in(&self.config.app.data_dir)
+        self.local_in(&self.config.app.config_dir)
     }
 
     /// Local file system provider with provided data_dir
