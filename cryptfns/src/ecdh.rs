@@ -503,6 +503,115 @@ mod tests {
         assert!(matches!(err, Error::KeyEncoding(_)));
     }
 
+    fn sha256_hex(bytes: &[u8]) -> String {
+        use sha2::Digest;
+        hex::encode(Sha256::digest(bytes))
+    }
+
+    // Second key-generation seed. Byte i is (i * 17 + 0x5a) as u8.
+    // Distinct from the all-0x04 seed, and not all-zero.
+    fn mlkem_seed_5a() -> [u8; KEY_GENERATION_SEED_SIZE] {
+        let mut seed = [0u8; KEY_GENERATION_SEED_SIZE];
+        for (i, byte) in seed.iter_mut().enumerate() {
+            *byte = (i as u8).wrapping_mul(17).wrapping_add(0x5a);
+        }
+        seed
+    }
+
+    // Encapsulation seed paired with `mlkem_seed_5a`. Byte i is i + 0xc3.
+    fn mlkem_encap_seed_c3() -> [u8; SHARED_SECRET_SIZE] {
+        let mut seed = [0u8; SHARED_SECRET_SIZE];
+        for (i, byte) in seed.iter_mut().enumerate() {
+            *byte = (i as u8).wrapping_add(0xc3);
+        }
+        seed
+    }
+
+    // Outputs produced by libcrux-ml-kem 0.0.9. They must stay byte-identical
+    // on 0.0.10. Encapsulation keys (1184), decapsulation keys (2400) and
+    // ciphertexts (1088) are pinned by SHA-256 of the full bytes plus a length
+    // check. The shared secret is the full 32 bytes.
+    struct MlKem09Vector {
+        seed: [u8; KEY_GENERATION_SEED_SIZE],
+        encap_seed: [u8; SHARED_SECRET_SIZE],
+        pk_sha256: &'static str,
+        dk_sha256: &'static str,
+        ct_sha256: &'static str,
+        shared_secret: [u8; SHARED_SECRET_SIZE],
+    }
+
+    fn mlkem_0_0_9_vectors() -> [MlKem09Vector; 2] {
+        [
+            MlKem09Vector {
+                // 64 bytes of 0x04, the same seed as extracted_encaps_key_matches_keypair.
+                seed: [4u8; KEY_GENERATION_SEED_SIZE],
+                // 32 bytes of 0x09.
+                encap_seed: [9u8; SHARED_SECRET_SIZE],
+                pk_sha256: "1bb4f444343d1ca7ccb629670dd2c37e2040fdc6723d2d0f674936b047262d9c",
+                dk_sha256: "017e03de87cddc6248f2b153c6474737f037479d5f93f538db07390d141464cc",
+                ct_sha256: "10b1bd22963b69c68e8818ffa3c060e1e2cfe1c795069d1c757d1b2afbab4177",
+                shared_secret: [
+                    0x93, 0x86, 0xb7, 0xe9, 0x6b, 0xba, 0x60, 0x82, 0xc9, 0x5f, 0x8b, 0x1a, 0xd8, 0x35,
+                    0x4b, 0x0d, 0xb8, 0x30, 0x7c, 0x98, 0x0b, 0x01, 0xcb, 0xa9, 0xce, 0x10, 0xa8, 0x92,
+                    0x98, 0x38, 0xce, 0xbe,
+                ],
+            },
+            MlKem09Vector {
+                seed: mlkem_seed_5a(),
+                encap_seed: mlkem_encap_seed_c3(),
+                pk_sha256: "cf97020f2c34c332e816bf6f36815fef9dd8ddad351422b171bffc2e34b71f80",
+                dk_sha256: "c95a0e129344b9fe0ae15428d86bb94bd423b8224f1c6d46810f9924dacd8787",
+                ct_sha256: "d9e4ac6ede9a003fe108df1e2199d62a137b9707da7b8cbe37eb337b26f67ab3",
+                shared_secret: [
+                    0xfa, 0x41, 0x66, 0xf9, 0x2e, 0xa4, 0x80, 0x09, 0xec, 0xfe, 0x66, 0x4f, 0xba, 0x44,
+                    0x3c, 0x70, 0x4f, 0xce, 0xb7, 0xa2, 0x5e, 0x7b, 0x63, 0x64, 0xb0, 0x8a, 0x98, 0x59,
+                    0x63, 0x6b, 0xe0, 0xf2,
+                ],
+            },
+        ]
+    }
+
+    #[test]
+    fn mlkem768_keygen_matches_0_0_9() {
+        // generate_key_pair(fixed seed) must reproduce the 0.0.9 keys.
+        for vector in mlkem_0_0_9_vectors() {
+            let keypair = mlkem768::generate_key_pair(vector.seed);
+            let pk = keypair.public_key().as_slice();
+            let dk = keypair.private_key().as_slice();
+            assert_eq!(pk.len(), MK_EK_LEN);
+            assert_eq!(dk.len(), MK_DK_LEN);
+            assert_eq!(sha256_hex(pk), vector.pk_sha256);
+            assert_eq!(sha256_hex(dk), vector.dk_sha256);
+        }
+    }
+
+    #[test]
+    fn mlkem768_encaps_matches_0_0_9() {
+        // encapsulate(0.0.9 public key, fixed encap seed) must reproduce the
+        // 0.0.9 ciphertext and the full 32-byte shared secret.
+        for vector in mlkem_0_0_9_vectors() {
+            let keypair = mlkem768::generate_key_pair(vector.seed);
+            let (ct, ss) = mlkem768::encapsulate(keypair.public_key(), vector.encap_seed);
+            assert_eq!(ct.as_slice().len(), MK_CT_LEN);
+            assert_eq!(sha256_hex(ct.as_slice()), vector.ct_sha256);
+            assert_eq!(ss, vector.shared_secret);
+        }
+    }
+
+    #[test]
+    fn mlkem768_decaps_matches_0_0_9() {
+        // decapsulate(0.0.9 decapsulation key, 0.0.9 ciphertext) must return
+        // the same 32-byte shared secret encapsulation produced.
+        for vector in mlkem_0_0_9_vectors() {
+            let keypair = mlkem768::generate_key_pair(vector.seed);
+            let dk = keypair.private_key();
+            assert_eq!(sha256_hex(dk.as_slice()), vector.dk_sha256);
+            let (ct, _) = mlkem768::encapsulate(keypair.public_key(), vector.encap_seed);
+            assert_eq!(sha256_hex(ct.as_slice()), vector.ct_sha256);
+            assert_eq!(mlkem768::decapsulate(dk, &ct), vector.shared_secret);
+        }
+    }
+
     #[test]
     fn cross_build_golden_vector() {
         // A wrap produced by one build must unwrap in another. Generating a live
