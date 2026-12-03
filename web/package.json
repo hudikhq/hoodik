@@ -35,7 +35,7 @@
     "@milkdown/utils": "^7.20.0",
     "@milkdown/vue": "^7.20.0",
     "@openpgp/asmcrypto.js": "^2.3.3-0",
-    "@vueuse/components": "^10.1.2",
+    "@vueuse/components": "^15.1.0",
     "@vueuse/core": "^10.1.0",
     "@zip.js/zip.js": "^2.23.0",
     "@zxcvbn-ts/core": "^2.2.1",
