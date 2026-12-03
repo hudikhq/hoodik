@@ -73,9 +73,13 @@ impl SslConfig {
             .next()
             .ok_or_else(|| Error::InternalError(format!("no PKCS#8 key in {}", self.key_file)))??;
 
-        config
+        let mut config = config
             .with_single_cert(cert_chain, key.into())
-            .map_err(Error::from)
+            .map_err(Error::from)?;
+        // HTTP/1.1 only. actix-http prepends `h2` when its http2 feature is on;
+        // that feature is off, and this list is what we add on top of its http/1.1.
+        config.alpn_protocols = vec![b"http/1.1".to_vec()];
+        Ok(config)
     }
 
     /// Take the set file names for ssl cert and key, try to load them, if they don't exist, generate them

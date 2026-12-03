@@ -22,7 +22,22 @@ members = [
 
 [workspace.dependencies]
 # Actix ecosystem
-actix-web = "^4.11"
+# 4.16 is the first 4.x where `rustls-0_23` does not force `http2`. On 4.11-4.15
+# that feature pulls h2 0.3 (RUSTSEC-2026-0258) back in, and actix-http before
+# 3.13.6 still offers `h2` in ALPN even with the feature off. Floor is 4.18.2
+# so the bump does not land on RUSTSEC-2026-0447 (compressed bodies, fixed in
+# 4.18.2). Defaults below are the 4.11 set minus `http2`. `ws` (a default only
+# from 4.12) stays off; nothing in this repo uses it. `rustls-0_23` is enabled
+# on the hoodik binary only.
+actix-web = { version = "^4.18.2", default-features = false, features = [
+  "macros",
+  "compress-brotli",
+  "compress-gzip",
+  "compress-zstd",
+  "cookies",
+  "unicode",
+  "compat",
+] }
 actix-cors = "^0.7"
 actix-multipart = "^0.7"
 
