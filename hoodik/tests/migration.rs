@@ -128,6 +128,7 @@ async fn seed_link<C: entity::ConnectionTrait>(
         encrypted_link_key: ActiveValue::Set(encrypted_link_key.to_string()),
         encrypted_thumbnail: ActiveValue::Set(None),
         encrypted_file_key: ActiveValue::Set(None),
+        cipher: ActiveValue::Set(None),
         created_at: ActiveValue::Set(now),
         expires_at: ActiveValue::Set(None),
     })

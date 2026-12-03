@@ -124,6 +124,7 @@ async fn test_creating_and_downloading_link() {
         encrypted_thumbnail: None,
         encrypted_file_key: Some(file_key_hex_aes_enc_hex),
         expires_at: None,
+        cipher: None,
     };
     let req = test::TestRequest::post()
         .uri("/api/links")
@@ -272,6 +273,7 @@ async fn test_link_download_decrypts_aegis256_file() {
         encrypted_thumbnail: None,
         encrypted_file_key: Some(cryptfns::hex::encode(file_key_hex_enc)),
         expires_at: None,
+        cipher: None,
     };
     let req = test::TestRequest::post()
         .uri("/api/links")
@@ -420,6 +422,7 @@ async fn test_link_download_missing_chunk_returns_404() {
             cryptfns::aes::encrypt(link_key, b"file-key".to_vec()).unwrap(),
         )),
         expires_at: None,
+        cipher: None,
     };
     let req = test::TestRequest::post()
         .uri("/api/links")
@@ -544,6 +547,7 @@ async fn test_link_chunk_urls_refuse_an_expired_or_unknown_link() {
         )),
         // Already past — the route has to read the row before it decides.
         expires_at: Some(chrono::Utc::now().timestamp() - 60),
+        cipher: None,
     };
     let req = test::TestRequest::post()
         .uri("/api/links")
@@ -666,6 +670,7 @@ async fn test_link_chunk_urls_refuse_when_the_provider_has_no_urls() {
             cryptfns::aes::encrypt(link_key, b"file-key".to_vec()).unwrap(),
         )),
         expires_at: None,
+        cipher: None,
     };
     let req = test::TestRequest::post()
         .uri("/api/links")
@@ -684,4 +689,124 @@ async fn test_link_chunk_urls_refuse_when_the_provider_has_no_urls() {
     use fs::prelude::{Fs, FsProviderContract};
     Fs::new(&context.config).purge_all(&file).await.unwrap();
     context.config.app.cleanup();
+}
+
+/// New links can name `aegis256`. Omitting `cipher` stores NULL and comes
+/// back as JSON null. Anything outside the allowlist is rejected.
+#[actix_web::test]
+async fn test_link_cipher_round_trip_and_rejection() {
+    let context = context::Context::mock_sqlite().await;
+    let app = test::init_service(server::app(context.clone())).await;
+
+    let owner = helpers::seed_legacy_user(&context.db, "cipher@link.test").await;
+    let req = test::TestRequest::post()
+        .uri("/api/auth/login")
+        .set_json(json!({ "email": "cipher@link.test", "password": helpers::LEGACY_PASSWORD }))
+        .to_request();
+    let resp = test::call_service(&app, req).await;
+    let (jwt, _) = helpers::extract_cookies(resp.headers());
+    let jwt = jwt.unwrap();
+
+    let req = test::TestRequest::post()
+        .uri("/api/storage")
+        .cookie(jwt.clone())
+        .set_json(json!({
+            "encrypted_key": "k",
+            "encrypted_name": "n",
+            "name_hash": helpers::name_tag("cipher-link"),
+            "mime": "text/plain",
+            "size": 1,
+            "chunks": 1,
+        }))
+        .to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(resp.status(), actix_web::http::StatusCode::OK);
+    let file: serde_json::Value = test::read_body_json(resp).await;
+    let file_id = file["id"].as_str().unwrap().to_string();
+    let signature = cryptfns::rsa::private::sign(&file_id, &owner.rsa_private).unwrap();
+
+    let base = json!({
+        "file_id": file_id,
+        "signature": signature,
+        "encrypted_name": "name",
+        "encrypted_link_key": "wrapped",
+        "encrypted_file_key": "file-key",
+    });
+
+    let mut aegis = base.clone();
+    aegis["cipher"] = json!("aegis256");
+    let req = test::TestRequest::post()
+        .uri("/api/links")
+        .cookie(jwt.clone())
+        .set_json(&aegis)
+        .to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(resp.status(), actix_web::http::StatusCode::CREATED);
+    let created: serde_json::Value = test::read_body_json(resp).await;
+    assert_eq!(created["cipher"], "aegis256");
+    let aegis_id = created["id"].as_str().unwrap().to_string();
+
+    let req = test::TestRequest::post()
+        .uri("/api/links")
+        .cookie(jwt.clone())
+        .set_json(&base)
+        .to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(resp.status(), actix_web::http::StatusCode::CREATED);
+    let created: serde_json::Value = test::read_body_json(resp).await;
+    assert!(
+        created.get("cipher").is_some(),
+        "cipher is present on the payload"
+    );
+    assert!(
+        created["cipher"].is_null(),
+        "absent cipher is stored as null"
+    );
+    let legacy_id = created["id"].as_str().unwrap().to_string();
+
+    for bad in ["aegis128l", "nope", ""] {
+        let mut rejected = base.clone();
+        rejected["cipher"] = json!(bad);
+        let req = test::TestRequest::post()
+            .uri("/api/links")
+            .cookie(jwt.clone())
+            .set_json(&rejected)
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(
+            resp.status(),
+            actix_web::http::StatusCode::UNPROCESSABLE_ENTITY,
+            "cipher {bad:?} must be rejected"
+        );
+        let body = test::read_body(resp).await;
+        let text = String::from_utf8(body.to_vec()).unwrap();
+        assert!(
+            text.contains("unknown_cipher"),
+            "rejection of {bad:?} should name the cipher: {text}"
+        );
+    }
+
+    let req = test::TestRequest::get()
+        .uri("/api/links")
+        .cookie(jwt.clone())
+        .to_request();
+    let listed: serde_json::Value = test::read_body_json(test::call_service(&app, req).await).await;
+    let rows = listed.as_array().unwrap();
+    assert_eq!(rows.len(), 2, "rejected creates are not stored");
+    let aegis_row = rows.iter().find(|row| row["id"] == aegis_id).unwrap();
+    let legacy_row = rows.iter().find(|row| row["id"] == legacy_id).unwrap();
+    assert_eq!(aegis_row["cipher"], "aegis256");
+    assert!(legacy_row["cipher"].is_null());
+
+    for (id, expected) in [
+        (aegis_id.as_str(), json!("aegis256")),
+        (legacy_id.as_str(), serde_json::Value::Null),
+    ] {
+        let req = test::TestRequest::get()
+            .uri(&format!("/api/links/{id}/metadata"))
+            .to_request();
+        let meta: serde_json::Value =
+            test::read_body_json(test::call_service(&app, req).await).await;
+        assert_eq!(meta["cipher"], expected, "public metadata returns cipher");
+    }
 }

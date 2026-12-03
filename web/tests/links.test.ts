@@ -28,6 +28,7 @@ describe('Testing links', () => {
 
     expect(link).toBeDefined()
     expect(link.encrypted_link_key).toBeDefined()
+    expect(link.cipher).toBe('aegis256')
 
     cryptfns.rsa.verify(link.signature, link.file_id, kp.publicKey as string)
   })
@@ -49,7 +50,8 @@ describe('Testing links', () => {
 
     expect(decrypted).toBeDefined()
     expect(decrypted.link_key_hex).toBeDefined()
-    expect(decrypted.link_key).toBeDefined()
+    expect(decrypted.link_key).toHaveLength(64)
+    expect(decrypted.cipher).toBe('aegis256')
     expect(decrypted.name).toBe('test')
     expect(decrypted.encrypted_file_key).toBeDefined()
     expect(decrypted.encrypted_thumbnail).toBeUndefined()
@@ -90,14 +92,45 @@ describe('Testing links', () => {
       ),
       encrypted_name: await cryptfns.aes.encryptToHex('legacy', link_key),
       encrypted_file_key: await cryptfns.aes.encryptToHex(cryptfns.uint8.toHex(file_key), link_key),
-      encrypted_thumbnail: await cryptfns.aes.encryptToHex('thumb', link_key)
+      encrypted_thumbnail: await cryptfns.aes.encryptToHex('thumb', link_key),
+      cipher: null
     } as unknown as EncryptedAppLink
 
     const decrypted = await links.crypto.decryptOwnLink(legacy, kp)
 
     expect(decrypted.name).toBe('legacy')
     expect(decrypted.thumbnail).toBe('thumb')
+    expect(decrypted.link_key).toHaveLength(32)
     expect(cryptfns.uint8.toHex(decrypted.key as Uint8Array)).toBe(cryptfns.uint8.toHex(file_key))
+  })
+
+  it('UNIT: a 64-byte link key in the URL fragment parses, and so does a 32-byte one', () => {
+    const aegis = 'ab'.repeat(64)
+    const ascon = 'cd'.repeat(32)
+
+    expect(links.crypto.parseLinkKeyFragment(`#${aegis}`)).toBe(aegis)
+    expect(links.crypto.parseLinkKeyFragment(ascon.toUpperCase())).toBe(ascon)
+    expect(links.crypto.parseLinkKeyFragment('#abcd')).toBeUndefined()
+    expect(links.crypto.parseLinkKeyFragment('')).toBeUndefined()
+  })
+
+  it('UNIT: decrypt rejects a link key whose length does not match the cipher', async () => {
+    const kp = await cryptfns.rsa.generateKeyPair()
+    const created = await links.meta.createLinkFromFile(
+      { id: '123', name: 'test', key: await cryptfns.aes.generateKey() },
+      kp
+    )
+    const short = await cryptfns.aes.generateKey()
+    const broken = {
+      ...created,
+      cipher: 'aegis256',
+      encrypted_link_key: await cryptfns.rsa.encryptMessage(
+        cryptfns.uint8.toHex(short),
+        kp.publicKey as string
+      )
+    }
+
+    await expect(links.crypto.decryptOwnLink(broken, kp)).rejects.toThrow(/length/)
   })
 
   it('UNIT: curve25519 owners create and decrypt their own link', async () => {

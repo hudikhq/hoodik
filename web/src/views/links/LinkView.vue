@@ -2,6 +2,7 @@
 import LinkViewInner from './link-view/LinkViewInner.vue'
 import LayoutGuest from '@/layouts/LayoutGuest.vue'
 import { store as linksStore } from '!/links'
+import { parseLinkKeyFragment } from '!/links/crypto'
 import { useRoute } from 'vue-router'
 import { computed, ref } from 'vue'
 
@@ -20,9 +21,7 @@ const id = computed((): string => {
 // This must NOT be reactive to route.hash — anchor links within
 // the markdown preview would overwrite it and destroy the decryption key.
 const initialHash = route.hash
-const linkKeyHex = ref<string | undefined>(
-  initialHash ? initialHash.replace('#', '') : undefined
-)
+const linkKeyHex = ref<string | undefined>(parseLinkKeyFragment(initialHash))
 </script>
 <template>
   <LayoutGuest>

@@ -197,6 +197,7 @@ async fn test_links_compact_listing_and_metadata_blob() {
         encrypted_thumbnail: Some(THUMBNAIL.to_string()),
         encrypted_file_key: Some("encrypted-file-key".to_string()),
         expires_at: None,
+        cipher: None,
     };
     let req = test::TestRequest::post()
         .uri("/api/links")

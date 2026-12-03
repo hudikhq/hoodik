@@ -26,6 +26,7 @@ async fn create_link(
         encrypted_thumbnail: None,
         encrypted_file_key: Some("test-file-key".to_string()),
         expires_at: None,
+        cipher: None,
     };
 
     repository.create(create_link, user).await.unwrap()
@@ -61,6 +62,7 @@ async fn test_create_link() {
         encrypted_thumbnail: None,
         encrypted_file_key: Some("test-file-key".to_string()),
         expires_at: None,
+        cipher: None,
     };
 
     let res = repository.create(create_link, &user).await;
@@ -139,6 +141,7 @@ async fn test_getting_multiple_links_from_the_all_method() {
         encrypted_thumbnail: None,
         encrypted_file_key: Some("test-file-key".to_string()),
         expires_at: None,
+        cipher: None,
     };
 
     let res = repository.create(create_link, &user).await;
