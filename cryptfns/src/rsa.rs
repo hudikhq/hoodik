@@ -514,4 +514,104 @@ Rp/vTZJD4LIeR91o55BWr+NLY2I52eSY6QIDAQAB
         tampered[0] ^= 0x01;
         assert!(public::verify_bytes(&tampered, &signature, TEST_PUBLIC_KEY).is_err());
     }
+
+    // Golden vectors recorded on rsa 0.9.10, before the 0.10 port. They pin
+    // every wire and storage format so a crate upgrade cannot silently
+    // change what stored keys, ciphertexts and signatures mean.
+    const GOLDEN_PUBLIC_DER_HEX: &str = "3082010a0282010100b0cbe34f635936a268ff70181c7dd1226e5fc2639769b6d8c5dbafb4da77dc94106523ee4be6dba9ef7b8c95d521151a10f59fd39b02c1cb6616fc5c2fbec5b562c2c5a53c4d8cf82b9f4b00f7062c6b903b71e53d514098151230345a2b74f79b0324fd9dea0e2f06cae98498dd547d9b71c5fa857cc8080766fc2ba7a73d21d01e88aa37bc66f0c75a0e1646427cb38231402a12855a2bac8cac161deeafbc438542422b7533f0860ec42c2998fa43ae5ba83f82213a5dc571d933ceb46e40e6a05e27ebd6f172476587c270bc2c0d99e2ad3c144d639158cda898d6eab8d01387e2eddd5876469fef4d9243e0b21e47dd68e79056afe34b636239d9e498e90203010001";
+    const GOLDEN_PKCS1_CIPHERTEXT: &str = "Zr1zYvSugqd+IS8i5E3yxDz5wof6HD5V2PyLWhVCiX5QwGfTaEgzkiHtlJSP9vxLRYqM87hLvlxwxISa8w76FQdJUuIDH5Pif8EBynqmQksy0OkRC5mlCVmCAex5QtjcIe9w3U7xTSB+SpHPoDPlY4qRw4KlbMA84GsoMq58eEAVKX/ds29h1PeSpoCv1ezoI1/+XMp6Y5kFqz4Qizcda0g9LMDE0GtfApdINl8oIaNBQAGB1VysxQE7Mr8Fzs44XINYXyBhJjwxV0JNUXatpP2ymTyq20GrfzcTEl88GlxtZxlCqgKJgLWbLbafD/eijDbDzjpCBzLN3epraOJbqg==";
+    const GOLDEN_OAEP_SHA256_CIPHERTEXT: &str = "SG+08D9ta+Iwy2ZUM8ypXBD90l4E3XJx0BR7kPff/SdsA7hYXQF9023L9z/fM2OVec0SNQzVHvDnNI9rRBCS0WYkFgUcLVvuQud5u0JnmBYY02AVGmMFWNp3sjYYxsKEmMGrk2LCyJtxPNn5EPaY3uJOK+OMBA+s0dgffvrgBlzo7D+IwngrSsXD9hA8uGXwdzYd5ZhHLDKHrW/slJf5GnQT5/VHL7nNnZzIDSJjNL4Yu7HfvP7LF5+cqiGALScJ7gUhzYz6Okg1CAcf3xApyT2AhJeErjD4p22hDVRlNZ0hYOhs7ye2HERz51yQN3p+/culdCS4utVYecYe5ayR4A==";
+    const GOLDEN_PSS_SIGNATURE: &str = "JwlbcJ1ElR+ZuWI56P6gUgVS/8VTEwTbFFR+FYUv/3bpry2eHGCbMtNEBEueZowyRSjwmdsdkKlrq35lkyXBcinIa5fRBgr6SBKdzB/Nm9G4C8pFQ0jxbU49diTLoEZMDRjB/ArXwF2e//8tAetHpVlqldrbRKauN4LU7fuO+P4lBFV6c09KKqpFZJoiYZO2/g5xXcYyZStAEQNZhdvG+o0tHcz7HkcRlKnEU4OttrtYqGWMhw/u3K1Dhkc8hzG4k9zbt+DtqeSb3McHY9JT4B+22YTqWHXDmit3D+qQOhElOJqdW41BoVOaTmaHl8SaJhVI03c2zxOxGORZRqtWpw==";
+
+    #[test]
+    fn golden_private_key_pem_round_trips_byte_identically() {
+        let key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        assert_eq!(private::to_string(&key).unwrap().trim(), TEST_PRIVATE_KEY);
+    }
+
+    #[test]
+    fn golden_private_key_accepts_crlf_pem() {
+        let crlf = TEST_PRIVATE_KEY.replace('\n', "\r\n");
+        let key = private::from_str(&crlf).unwrap();
+        assert_eq!(fingerprint(key).unwrap(), FINGERPRINT);
+    }
+
+    #[test]
+    fn golden_public_key_pem_and_der_formats() {
+        let key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        let public = public::from_private(&key).unwrap();
+        assert_eq!(public::to_string(&public).unwrap().trim(), TEST_PUBLIC_KEY);
+        assert_eq!(
+            hex::encode(public::to_pkcs1_der(TEST_PUBLIC_KEY).unwrap()),
+            GOLDEN_PUBLIC_DER_HEX
+        );
+        let der = hex::decode(GOLDEN_PUBLIC_DER_HEX).unwrap();
+        assert_eq!(
+            public::pem_from_pkcs1_der(&der).unwrap().trim(),
+            TEST_PUBLIC_KEY
+        );
+    }
+
+    #[test]
+    fn golden_key_parts() {
+        let key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        assert_eq!(key.size(), 256);
+        assert_eq!(key.e().to_bytes_be(), vec![1, 0, 1]);
+        assert_eq!(key.n().to_bytes_be().len(), 256);
+        assert_eq!(key.n().to_bytes_be()[0], 0xb0);
+    }
+
+    #[test]
+    fn golden_pkcs1_v15_ciphertext_from_0_9_decrypts() {
+        let plain = private::decrypt(GOLDEN_PKCS1_CIPHERTEXT, TEST_PRIVATE_KEY).unwrap();
+        assert_eq!(plain, "golden pkcs1 message");
+    }
+
+    #[test]
+    fn golden_oaep_sha256_ciphertext_from_0_9_decrypts() {
+        let plain = private::decrypt_oaep(GOLDEN_OAEP_SHA256_CIPHERTEXT, TEST_PRIVATE_KEY).unwrap();
+        assert_eq!(plain, "golden oaep message");
+    }
+
+    #[test]
+    fn golden_pkcs1_v15_garbage_is_rejected() {
+        let mut ct = crate::base64::decode(GOLDEN_PKCS1_CIPHERTEXT).unwrap();
+        ct[10] ^= 0x01;
+        let key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        // Either an error or (implicit rejection) a value that is not the plaintext.
+        match private::decrypt_with(&ct, key) {
+            Ok(v) => assert_ne!(v, b"golden pkcs1 message"),
+            Err(_) => {}
+        }
+    }
+
+    #[test]
+    fn golden_oaep_wrong_hash_or_garbage_is_rejected() {
+        let mut ct = crate::base64::decode(GOLDEN_OAEP_SHA256_CIPHERTEXT).unwrap();
+        ct[10] ^= 0x01;
+        let key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        assert!(private::decrypt_oaep_with(&ct, key).is_err());
+    }
+
+    #[test]
+    fn golden_pss_signature_from_0_9_verifies_and_rejects_changes() {
+        public::verify_bytes(b"golden pss message", GOLDEN_PSS_SIGNATURE, TEST_PUBLIC_KEY).unwrap();
+        assert!(
+            public::verify_bytes(b"golden pss messagE", GOLDEN_PSS_SIGNATURE, TEST_PUBLIC_KEY)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn golden_new_signatures_use_max_salt_length() {
+        // A signature made now must carry the max-length salt (emsa size
+        // minus digest minus 2), which is what stored share signatures hold.
+        let sig = private::sign_bytes(b"x", TEST_PRIVATE_KEY).unwrap();
+        public::verify_bytes(b"x", &sig, TEST_PUBLIC_KEY).unwrap();
+        let key = public::from_str(TEST_PUBLIC_KEY).unwrap();
+        let sig_bytes = crate::base64::decode(&sig).unwrap();
+        let signature = Signature::try_from(sig_bytes.as_slice()).unwrap();
+        let strict_digest_salt = VerifyingKey::<Sha256>::new_with_salt_len(key, 32);
+        assert!(strict_digest_salt.verify(b"x", &signature).is_err());
+    }
 }
