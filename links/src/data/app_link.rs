@@ -51,6 +51,11 @@ pub struct AppLink {
     /// Cipher used to encrypt the file chunks (e.g. "ascon128a", "aegis128l").
     /// Comes from the joined `files` table, not from the `links` table itself.
     pub file_cipher: String,
+    /// Cipher of this link's metadata. NULL is a legacy Ascon-128a link.
+    /// Always serialized, including null, so old and new clients can tell
+    /// the two apart.
+    #[serde(default)]
+    pub cipher: Option<String>,
     /// Active version of the file's chunks. Public link downloads always
     /// stream the active version — a save in progress on the owner's side
     /// is invisible to the link recipient until it commits.
@@ -101,6 +106,7 @@ impl FromQueryResult for AppLink {
             created_at: link.created_at,
             file_modified_at: file.created_at,
             file_cipher: file.cipher,
+            cipher: link.cipher,
             file_active_version: file.active_version,
             file_editable: file.editable,
             expires_at: link.expires_at,

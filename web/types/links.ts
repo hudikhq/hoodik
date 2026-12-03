@@ -35,6 +35,11 @@ export interface CreateLink {
    * Expiration date of the link
    */
   expires_at?: string
+
+  /**
+   * Cipher of the metadata fields. Omit it to store a legacy Ascon-128a link.
+   */
+  cipher?: string | null
 }
 
 export interface AppLink extends EncryptedAppLink {
@@ -80,6 +85,11 @@ export interface EncryptedAppLink {
 
   /** Cipher the file chunks were encrypted with (e.g. "aegis128l"). */
   file_cipher: string
+
+  /**
+   * Cipher of this link's metadata. Null or absent is a legacy Ascon-128a link.
+   */
+  cipher?: string | null
   expires_at?: number
 }
 
@@ -95,4 +105,7 @@ export interface EncryptedLink {
   created_at: number
   expires_at?: number
   link_key_hex?: string
+
+  /** Cipher of this link's metadata. Null or absent is a legacy Ascon-128a link. */
+  cipher?: string | null
 }

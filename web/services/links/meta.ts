@@ -190,7 +190,7 @@ export async function createLinkFromFile(file: AppFile, kp: KeyPair): Promise<Cr
     throw new Error('File key is missing')
   }
 
-  const key = await cryptfns.aes.generateKey()
+  const key = await cryptfns.cipher.generateKey(crypto.LINK_CIPHER)
 
   const identity = kp.input as string
   const wrapPub = (kp as any).wrappingPublic || (kp.publicKey as string)
@@ -233,6 +233,7 @@ export async function createLinkFromFile(file: AppFile, kp: KeyPair): Promise<Cr
     encrypted_link_key,
     encrypted_name,
     encrypted_file_key,
-    encrypted_thumbnail
+    encrypted_thumbnail,
+    cipher: crypto.LINK_CIPHER
   }
 }

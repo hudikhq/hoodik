@@ -39,9 +39,12 @@ pub(crate) mod m20260817_000001_rekey_search_index;
 pub(crate) mod m20260824_000001_file_tokens_source;
 pub(crate) mod m20260828_000001_retokenize_search_index;
 pub(crate) mod m20261204_000001_create_blob_pins;
+pub(crate) mod m20261205_000001_alter_links_add_cipher;
 
 #[cfg(test)]
 mod blob_pins_test;
+#[cfg(test)]
+mod links_cipher_test;
 #[cfg(test)]
 mod share_events_rebuild_test;
 
@@ -90,6 +93,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260824_000001_file_tokens_source::Migration),
             Box::new(m20260828_000001_retokenize_search_index::Migration),
             Box::new(m20261204_000001_create_blob_pins::Migration),
+            Box::new(m20261205_000001_alter_links_add_cipher::Migration),
         ]
     }
 }

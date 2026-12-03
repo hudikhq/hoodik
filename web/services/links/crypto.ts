@@ -2,13 +2,54 @@ import * as cryptfns from '!/cryptfns'
 import type { AppLink, EncryptedAppLink, KeyPair } from 'types'
 
 /**
- * Link metadata is symmetric-encrypted under the link key with Ascon-128a —
- * the algorithm the `cryptfns.aes` helpers wrap. Going through the `cipher`
- * helpers with this identifier keeps new ciphertext byte-compatible with
- * links created before the per-field random nonce, so the legacy fallback in
- * `decryptString` still opens them.
+ * Cipher for a newly created public link. Name, thumbnail and file key are
+ * encrypted under a link key from `cryptfns.cipher.generateKey(LINK_CIPHER)`
+ * (64 bytes). The key is hex in the URL fragment.
+ *
+ * `cipher == null` on a link is the legacy path: Ascon-128a, including
+ * ciphertext that still uses the key's embedded nonce. `decryptString`
+ * tries the per-field nonce first and falls back to that layout.
  */
-export const LINK_CIPHER = 'ascon128a'
+export const LINK_CIPHER = 'aegis256'
+
+/** Links stored before `links.cipher` existed. */
+export const LEGACY_LINK_CIPHER = 'ascon128a'
+
+/** Link-key blob size, key and embedded nonce together. */
+const LINK_KEY_BYTES: Record<string, number> = {
+  ascon128a: 32,
+  aegis256: 64
+}
+
+/** Hex length of that blob in the URL fragment. */
+const LINK_KEY_HEX_LENGTHS = [64, 128]
+
+export function linkCipher(link: { cipher?: string | null }): string {
+  return link.cipher ?? LEGACY_LINK_CIPHER
+}
+
+/**
+ * The link key has to be the blob the cipher was created with. A shorter
+ * or longer key must not be padded or truncated into a different cipher.
+ */
+export function assertLinkKeyLength(cipher: string, key: Uint8Array): void {
+  const expected = LINK_KEY_BYTES[cipher]
+  if (expected === undefined || key.length !== expected) {
+    throw new Error('Link key length does not match the link cipher')
+  }
+}
+
+/**
+ * Pull a link key out of a URL fragment. Accepts the legacy 32-byte Ascon
+ * key (64 hex chars) and the 64-byte AEGIS-256 key (128 hex chars).
+ */
+export function parseLinkKeyFragment(hash: string | null | undefined): string | undefined {
+  if (!hash) return undefined
+  const hex = (hash.startsWith('#') ? hash.slice(1) : hash).trim()
+  if (!LINK_KEY_HEX_LENGTHS.includes(hex.length)) return undefined
+  if (!/^[0-9a-fA-F]+$/.test(hex)) return undefined
+  return hex.toLowerCase()
+}
 
 /**
  * True for a curve25519 key PEM. RSA PEMs carry "RSA" in their armor; the
@@ -68,17 +109,19 @@ export async function decryptOwnLink(link: EncryptedAppLink, kp: KeyPair): Promi
  * Take the encrypted link file and decrypt it
  */
 export async function decryptLink(link: EncryptedAppLink, link_key_hex: string): Promise<AppLink> {
+  const cipher = linkCipher(link)
   const link_key = cryptfns.uint8.fromHex(link_key_hex)
+  assertLinkKeyLength(cipher, link_key)
 
-  const name = await cryptfns.cipher.decryptString(LINK_CIPHER, link.encrypted_name, link_key)
+  const name = await cryptfns.cipher.decryptString(cipher, link.encrypted_name, link_key)
 
   const thumbnail = link.encrypted_thumbnail
-    ? await cryptfns.cipher.decryptString(LINK_CIPHER, link.encrypted_thumbnail, link_key)
+    ? await cryptfns.cipher.decryptString(cipher, link.encrypted_thumbnail, link_key)
     : undefined
 
   let key: Uint8Array | undefined
   if (link.encrypted_file_key) {
-    const fileKeyHex = await cryptfns.cipher.decryptString(LINK_CIPHER, link.encrypted_file_key, link_key)
+    const fileKeyHex = await cryptfns.cipher.decryptString(cipher, link.encrypted_file_key, link_key)
     key = cryptfns.uint8.fromHex(fileKeyHex)
   }
 
