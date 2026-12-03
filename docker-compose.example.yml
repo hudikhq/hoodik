@@ -1,0 +1,33 @@
+# Example deployment. The repo's docker-compose.yml is the development stack
+# (Postgres, MinIO) and does not start Hoodik.
+#
+# The image listens with HTTPS on port 5443 and generates a self-signed
+# certificate unless you set SSL_CERT_FILE and SSL_KEY_FILE. Open https://
+# on that port. Set SSL_DISABLED=true to serve plain HTTP, which is the usual
+# setup behind a reverse proxy that terminates TLS.
+#
+# HTTP_PORT and HTTP_ADDRESS control the listen port and bind address.
+# Publish the same port you set in HTTP_PORT. The image default for
+# HTTP_ADDRESS is 0.0.0.0.
+#
+# CONFIG_DIR is optional. Leave it unset and the database, settings.json, and
+# generated certificate stay in DATA_DIR. Nothing is moved or migrated. If
+# sqlite.db already exists in both directories, the file in CONFIG_DIR is
+# used and startup warns that the one in DATA_DIR is ignored.
+
+services:
+  hoodik:
+    image: hudik/hoodik:latest
+    restart: unless-stopped
+    environment:
+      DATA_DIR: /data
+      CONFIG_DIR: /config
+      APP_URL: https://example.com
+      # HTTP_PORT: "8080"
+      # HTTP_ADDRESS: 0.0.0.0
+      # SSL_DISABLED: "true"
+    volumes:
+      - ./data:/data
+      - ./config:/config
+    ports:
+      - "5443:5443"

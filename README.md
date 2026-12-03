@@ -103,7 +103,9 @@ docker run --name hoodik -d \
   hudik/hoodik:latest
 ```
 
-This runs with a self-signed TLS certificate generated automatically in `DATA_DIR`. For production, provide your own certificate (see [Configuration](#configuration)) or put Hoodik behind a reverse proxy such as [Nginx Proxy Manager](https://nginxproxymanager.com/).
+The container listens with HTTPS. Use `https://` on port 5443. A request to `http://` shows garbage or fails, because those bytes are a TLS handshake. Hoodik generates a self-signed certificate in `DATA_DIR` (in `CONFIG_DIR` if you set that) unless you pass `SSL_CERT_FILE` and `SSL_KEY_FILE`. Browsers warn about the generated certificate. Set `SSL_DISABLED=true` to serve plain HTTP, which is what you want behind a reverse proxy that terminates TLS. For production, provide your own certificate (see [Configuration](#configuration)) or put Hoodik behind a reverse proxy such as [Nginx Proxy Manager](https://nginxproxymanager.com/).
+
+`HTTP_PORT` (default 5443) and `HTTP_ADDRESS` (default `0.0.0.0` in the image, `localhost` when you start the binary yourself) are the listen port and bind address. The published Docker port has to match `HTTP_PORT`. For example, `HTTP_PORT=8080` with `-p 8080:8080`.
 
 ### Docker with email and custom TLS
 
@@ -137,22 +139,42 @@ All configuration is done through environment variables. A full reference is in 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DATA_DIR` | *(required)* | Directory for the database and stored files |
+| `DATA_DIR` | *(required)* | Directory for encrypted file blobs when using local storage. Also holds the SQLite database, `settings.json`, and generated TLS files unless `CONFIG_DIR` is set |
+| `CONFIG_DIR` | `DATA_DIR` | Optional directory for the SQLite database, `settings.json`, and generated TLS key and certificate. Leave it unset and those files stay in `DATA_DIR`. Setting it does not move existing files. If `sqlite.db` is already in both directories, Hoodik uses the one in `CONFIG_DIR` and logs a warning about the database in `DATA_DIR` |
 | `DATABASE_URL` | *(SQLite)* | PostgreSQL connection string — omit to use SQLite |
 | `APP_URL` | `https://localhost:5443` | Public URL of the application |
 | `APP_CLIENT_URL` | `APP_URL` | URL of the frontend (set to Vite dev server during development) |
-| `HTTP_PORT` | `5443` | Port the server listens on |
+| `HTTP_PORT` | `5443` | Port the server listens on. In Docker, publish this same port |
 | `HTTP_ADDRESS` | `localhost` | Bind address (`0.0.0.0` in Docker) |
 
 > **Database note:** SQLite and PostgreSQL databases are not interchangeable. Switching after data has been written will result in data loss.
+
+To keep the database and generated certificate on a different disk from the encrypted blobs, set `CONFIG_DIR` and mount it separately. See [docker-compose.example.yml](./docker-compose.example.yml).
+
+```yaml
+services:
+  hoodik:
+    image: hudik/hoodik:latest
+    environment:
+      DATA_DIR: /data
+      CONFIG_DIR: /config
+      APP_URL: https://example.com
+    volumes:
+      - ./data:/data
+      - ./config:/config
+    ports:
+      - "5443:5443"
+```
+
+Hoodik does not copy an existing database into `CONFIG_DIR`. If both directories contain `sqlite.db`, the file in `CONFIG_DIR` is the one that opens, and startup prints a warning that the database in `DATA_DIR` is ignored.
 
 ### TLS
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `SSL_DISABLED` | `false` | Disable TLS entirely — for development/testing only |
-| `SSL_CERT_FILE` | `DATA_DIR/hoodik.crt.pem` | Path to TLS certificate (auto-generated self-signed cert if missing) |
-| `SSL_KEY_FILE` | `DATA_DIR/hoodik.key.pem` | Path to TLS private key (auto-generated if missing) |
+| `SSL_DISABLED` | `false` | Set to `true` to serve plain HTTP. The default is HTTPS, including a self-signed certificate when no cert files are provided |
+| `SSL_CERT_FILE` | `DATA_DIR/hoodik.crt.pem` | Path to the TLS certificate. A self-signed cert is generated if the file is missing. When `CONFIG_DIR` is set, the default path is `CONFIG_DIR/hoodik.crt.pem` |
+| `SSL_KEY_FILE` | `DATA_DIR/hoodik.key.pem` | Path to the TLS private key, generated if missing. Same directory rule as `SSL_CERT_FILE` |
 
 ### Authentication & sessions
 
@@ -185,14 +207,14 @@ With this enabled:
 
 ### Email (SMTP)
 
-When `MAILER_TYPE=none` (the default), accounts are activated automatically and no emails are sent. Set `MAILER_TYPE=smtp` to enable email verification and file-share notifications.
+When `MAILER_TYPE=none` (the default), accounts are activated automatically and no emails are sent. Set `MAILER_TYPE=smtp` to enable email verification and file-share notifications. `SMTP_USERNAME` and `SMTP_PASSWORD` are optional. If both are unset, Hoodik connects without SMTP authentication. `SMTP_TLS_MODE` and the port-based TLS default stay the same.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `MAILER_TYPE` | `none` | `smtp` to enable email, `none` to disable |
 | `SMTP_ADDRESS` | | SMTP server hostname |
-| `SMTP_USERNAME` | | SMTP login |
-| `SMTP_PASSWORD` | | SMTP password |
+| `SMTP_USERNAME` | | SMTP username. Optional. Omit this and `SMTP_PASSWORD` to connect without authentication |
+| `SMTP_PASSWORD` | | SMTP password. Optional. Set both username and password, or neither |
 | `SMTP_PORT` | `465` | SMTP port (TLS mode is auto-detected from the port if `SMTP_TLS_MODE` is not set) |
 | `SMTP_TLS_MODE` | *(auto)* | `implicit` (port 465), `starttls` (port 587), or `none` (port 25) |
 | `SMTP_DEFAULT_FROM_EMAIL` | | Sender email address |
@@ -217,7 +239,7 @@ By default, encrypted file chunks are stored on the local filesystem inside `DAT
 | `S3_DIRECT_EXPIRY_SECS` | `604800` | How long a presigned chunk URL stays valid. Maximum is 604800 (7 days) |
 | `S3_DIRECT_ALLOW_INSECURE` | `false` | Skip the HTTPS, certificate and private-address checks. For deployments where clients share a network with the bucket |
 
-> **Note:** `DATA_DIR` is still required when using S3 — it holds the SQLite database (if not using PostgreSQL) and other local state. Only the encrypted file chunks move to S3.
+> **Note:** `DATA_DIR` is still required when using S3. Encrypted chunks go to the bucket. The SQLite database, `settings.json`, and generated TLS files stay on disk: in `CONFIG_DIR` if set, otherwise in `DATA_DIR`.
 
 Example with MinIO:
 
