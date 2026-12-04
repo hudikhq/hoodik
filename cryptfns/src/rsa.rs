@@ -734,31 +734,23 @@ Rp/vTZJD4LIeR91o55BWr+NLY2I52eSY6QIDAQAB
             String::from_utf8_lossy(&convert.stderr)
         );
 
+        // `pkeyutl -rawin` is OpenSSL 3 only. macOS ships LibreSSL as
+        // `/usr/bin/openssl`, and `openssl dgst -verify` accepts the same
+        // PSS options on both.
         let verify = std::process::Command::new("openssl")
-            .args([
-                "pkeyutl",
-                "-verify",
-                "-pubin",
-                "-inkey",
-            ])
+            .args(["dgst", "-sha256", "-verify"])
             .arg(&spki_path)
-            .arg("-sigfile")
+            .arg("-signature")
             .arg(&sig_path)
-            .arg("-in")
-            .arg(&msg_path)
             .args([
-                // `-digest` hashes the message (`-pkeyopt digest:` only names
-                // the PSS hash and would treat the file as an already-hashed digest).
-                "-rawin",
-                "-digest",
-                "sha256",
-                "-pkeyopt",
+                "-sigopt",
                 "rsa_padding_mode:pss",
-                "-pkeyopt",
+                "-sigopt",
                 "rsa_pss_saltlen:222",
-                "-pkeyopt",
+                "-sigopt",
                 "rsa_mgf1_md:sha256",
             ])
+            .arg(&msg_path)
             .output()
             .unwrap();
         assert!(
