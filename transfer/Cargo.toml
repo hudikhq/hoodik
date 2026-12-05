@@ -32,12 +32,13 @@ cryptfns = { path = "../cryptfns" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
-# Incremental file hashing (RustCrypto, pure Rust, WASM-compatible)
-sha2 = "0.10"
-sha1 = "0.10"
-md-5 = "0.10"
-blake2 = "0.10"
-digest = "0.10"
+# Incremental file hashing (RustCrypto, pure Rust, WASM-compatible).
+# Crate-local on purpose: the workspace sha2 stays on 0.10 for hmac.
+sha2 = "0.11"
+sha1 = "0.11"
+md-5 = "0.11"
+blake2 = "0.11"
+digest = "0.11"
 hex = "0.4"
 futures = { version = "0.3", default-features = false, features = ["alloc", "async-await"] }
 
