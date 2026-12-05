@@ -155,7 +155,7 @@ jobs:
           shared-key: web-wasm
       - uses: extractions/setup-just@v2
       - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+        run: cargo install --locked --force wasm-pack@0.15.1
       - name: Install yarn and dependencies
         run: npm install -g yarn && yarn install
       - name: Build WASM crates
@@ -189,7 +189,7 @@ jobs:
           version: 1.0
       - uses: extractions/setup-just@v2
       - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+        run: cargo install --locked --force wasm-pack@0.15.1
       - name: Install yarn and dependencies
         run: npm install -g yarn && yarn install
       - name: Install Playwright browsers
@@ -235,7 +235,7 @@ jobs:
           version: 1.0
       - uses: extractions/setup-just@v2
       - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+        run: cargo install --locked --force wasm-pack@0.15.1
       - name: Install yarn and dependencies
         run: npm install -g yarn && yarn install
       - name: Install Playwright browsers

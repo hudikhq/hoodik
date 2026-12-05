@@ -13,3 +13,6 @@ pub mod transfer_token;
 pub mod two_factor;
 
 pub(crate) mod extractor;
+
+#[cfg(test)]
+mod validation_pin;
