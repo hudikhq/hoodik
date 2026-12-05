@@ -497,6 +497,8 @@
     "signature_expired": "La signature a expiré, veuillez réessayer",
     "signature_replayed": "Requête en double détectée",
     "signature_timestamp_skew": "L’horloge de votre appareil semble incorrecte",
+    "staleChunk": "Une nouvelle version de Hoodik est disponible, mais elle n'a pas pu être chargée. Rechargez la page.",
+    "staleChunkReload": "Recharger",
     "tar_truncated": "Le téléchargement de l’archive a été interrompu",
     "token_not_found": "Jeton introuvable",
     "too_many_attempts": "Trop de tentatives, veuillez réessayer plus tard",
