@@ -144,6 +144,7 @@ const copy = () => {
           :inputmode="inputmode"
           :placeholder="placeholder || ''"
           :disabled="disabled || form?.isSubmitting.value"
+          :readonly="readonly"
           :autofocus="!!props.autofocus"
           :class="componentClass"
           @keyup.enter="confirm"

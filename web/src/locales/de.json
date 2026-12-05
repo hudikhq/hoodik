@@ -688,6 +688,8 @@
     },
     "panel": {
       "cancelEditing": "Bearbeitung abbrechen",
+      "copyWithKey": "Link kopieren (mit Schlüssel)",
+      "copyWithoutKey": "Link kopieren (ohne Schlüssel)",
       "createLink": "Link erstellen",
       "deleteLink": "Link löschen",
       "deleteLinkTitle": "Öffentlichen Link löschen",
@@ -696,6 +698,8 @@
       "expiredNotice": "Dieser Link ist abgelaufen. Verlängern Sie unten das Ablaufdatum oder löschen Sie ihn.",
       "fileCreated": "Datei erstellt",
       "linkCreated": "Link erstellt",
+      "linkKey": "Link-Schlüssel",
+      "linkKeyHelp": "Der Empfänger braucht diesen Schlüssel, um die Datei zu öffnen.",
       "noExpiry": "Kein Ablaufdatum festgelegt",
       "noLinkYet": "Diese Datei hat noch keinen öffentlichen Link. Erstellen Sie einen, um sie über eine URL mit beliebigen Personen zu teilen.",
       "openNewTab": "Link in neuem Tab öffnen",

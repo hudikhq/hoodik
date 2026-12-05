@@ -934,6 +934,7 @@ where
                 chunks: ActiveValue::Set(file.chunks.unwrap_or(0)),
                 sha256: ActiveValue::Set(file.sha256.clone()),
                 created_at: ActiveValue::Set(now),
+                blob_pin_id: ActiveValue::Set(None),
             };
             file_versions::Entity::insert(snapshot)
                 .exec_without_returning(conn)

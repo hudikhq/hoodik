@@ -274,3 +274,127 @@ describe('TableFileRow: double-click routing on shared previewable rows', () => 
     })
   })
 })
+
+describe('TableFileRow: narrow screens', () => {
+  const originalMatchMedia = window.matchMedia
+
+  function setNarrow(narrow: boolean) {
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(min-width: 640px)' ? !narrow : false,
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false
+    })) as unknown as typeof window.matchMedia
+  }
+
+  function touchDown(wrapper: ReturnType<typeof mountRow>, file: AppFile) {
+    wrapper.get(`[data-testid="file-row-${file.name}"]`).element.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        pointerType: 'touch',
+        clientX: 2,
+        clientY: 2
+      })
+    )
+  }
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia
+    vi.useRealTimers()
+    routerPush.mockClear()
+  })
+
+  it('opens a folder on a single tap instead of selecting it', async () => {
+    setNarrow(true)
+    const file = baseFile({ mime: 'dir', name: 'photos' })
+    const wrapper = mountRow(file)
+    await wrapper.find('button[data-row-nav]').trigger('click')
+    expect(routerPush).toHaveBeenCalledWith({ name: 'files', params: { file_id: file.id } })
+    expect(wrapper.emitted('select-one')).toBeFalsy()
+    expect(wrapper.emitted('deselect-all')).toBeFalsy()
+  })
+
+  it('still selects a folder on click at sm and above', async () => {
+    setNarrow(false)
+    const file = baseFile({ mime: 'dir', name: 'photos' })
+    const wrapper = mountRow(file)
+    await wrapper.find('button[data-row-nav]').trigger('click')
+    expect(routerPush).not.toHaveBeenCalled()
+    expect(wrapper.emitted('select-one')).toEqual([[true, file]])
+  })
+
+  it('keeps shift-click and ctrl-click as selection below sm', async () => {
+    setNarrow(true)
+    const file = baseFile({ mime: 'dir', name: 'photos' })
+    const shift = mountRow(file)
+    await shift.find('button[data-row-nav]').trigger('click', { shiftKey: true })
+    expect(shift.emitted('select-range')).toEqual([[file]])
+    expect(routerPush).not.toHaveBeenCalled()
+
+    routerPush.mockClear()
+    const ctrl = mountRow(file)
+    await ctrl.find('button[data-row-nav]').trigger('click', { ctrlKey: true })
+    expect(ctrl.emitted('select-one')).toEqual([[true, file]])
+    expect(routerPush).not.toHaveBeenCalled()
+  })
+
+  it('still selects a file, including a previewable one, on a single tap', async () => {
+    setNarrow(true)
+    const file = baseFile({
+      mime: 'image/png',
+      size: 12_345,
+      thumbnail: 'data:image/png;base64,XXX'
+    })
+    const wrapper = mountRow(file)
+    await wrapper.find('button[data-row-nav]').trigger('click')
+    expect(routerPush).not.toHaveBeenCalled()
+    expect(wrapper.emitted('select-one')).toEqual([[true, file]])
+  })
+
+  it('emits actions on a long press and suppresses the click that follows', async () => {
+    setNarrow(true)
+    vi.useFakeTimers()
+    const file = baseFile()
+    const wrapper = mountRow(file)
+    touchDown(wrapper, file)
+    await vi.advanceTimersByTimeAsync(499)
+    expect(wrapper.emitted('actions')).toBeFalsy()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(wrapper.emitted('actions')?.[0]?.[0]).toMatchObject({ id: file.id })
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    wrapper.get('button[data-row-nav]').element.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(true)
+    expect(wrapper.emitted('select-one')).toBeFalsy()
+  })
+
+  it('does not open actions when the touch moves or the pointer is a mouse', async () => {
+    setNarrow(true)
+    vi.useFakeTimers()
+    const file = baseFile()
+    const wrapper = mountRow(file)
+    touchDown(wrapper, file)
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { pointerType: 'touch', clientX: 40, clientY: 2 })
+    )
+    await vi.advanceTimersByTimeAsync(500)
+    expect(wrapper.emitted('actions')).toBeFalsy()
+
+    wrapper.get(`[data-testid="file-row-${file.name}"]`).element.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        pointerType: 'mouse',
+        clientX: 2,
+        clientY: 2
+      })
+    )
+    await vi.advanceTimersByTimeAsync(500)
+    expect(wrapper.emitted('actions')).toBeFalsy()
+  })
+})

@@ -25,6 +25,9 @@ log = { workspace = true }
 actix-web = { workspace = true }
 futures-util = { workspace = true }
 jsonwebtoken = { workspace = true }
+# HS256 provider. Same hmac 0.13 / sha2 0.11 that rsa 0.10 already uses.
+hmac = "0.13"
+sha2 = { version = "0.11", default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

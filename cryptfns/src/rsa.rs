@@ -13,12 +13,19 @@ use rsa::{
     pss::{Signature, SigningKey, VerifyingKey},
     sha2::{Digest, Sha256},
     signature::{RandomizedSigner, SignatureEncoding, Verifier},
-    Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey,
+    Pkcs1v15Encrypt,
 };
 
 pub use rsa::traits::PublicKeyParts;
-pub type PrivateKey = RsaPrivateKey;
-pub type PublicKey = RsaPublicKey;
+pub type PrivateKey = rsa::PrivateKey;
+pub type PublicKey = rsa::PublicKey;
+
+/// `rand::thread_rng` is rand 0.8 (`rand_core` 0.6). rsa 0.10 takes
+/// `rand_core` 0.10 (`TryCryptoRng`). `SysRng` is that, backed by the same
+/// OS CSPRNG, including the wasm `wasm_js` backend.
+fn os_rng() -> getrandom04::SysRng {
+    getrandom04::SysRng
+}
 
 /// PSS salt length: the maximum the modulus leaves room for. That was the
 /// rsa crate's default up to 0.8, so it is what every client has ever
@@ -31,9 +38,11 @@ fn pss_salt_len(key: &impl PublicKeyParts) -> usize {
 
 /// Generate fingerprint from private or public key
 pub fn fingerprint<T: PublicKeyParts>(key: T) -> CryptoResult<String> {
-    let n = key.n().to_bytes_be();
+    // Trimmed big-endian modulus, no leading zeros. Same bytes as
+    // `num_bigint::BigUint::to_bytes_be` on rsa 0.9.
+    let n = key.n().to_be_bytes_trimmed_vartime();
 
-    Ok(sha256::digest(hex::encode(n.as_slice())))
+    Ok(sha256::digest(hex::encode(n.as_ref())))
 }
 
 /// Operations performed with a private key
@@ -47,7 +56,7 @@ pub mod private {
 
     /// Generate a new private key.
     pub fn generate() -> CryptoResult<PrivateKey> {
-        RsaPrivateKey::new(&mut rand::thread_rng(), 2048).map_err(Error::from)
+        PrivateKey::new(&mut os_rng(), 2048).map_err(Error::from)
     }
 
     /// Convert a private key to string
@@ -60,7 +69,7 @@ pub mod private {
     /// Generate a new private key from string
     pub fn from_str(input: &str) -> CryptoResult<PrivateKey> {
         let input = input.replace("\r\n", "\n");
-        RsaPrivateKey::from_pkcs1_pem(&input).map_err(Error::from)
+        PrivateKey::from_pkcs1_pem(&input).map_err(Error::from)
     }
 
     /// Sign raw bytes with a private key. Returns a base64-encoded signature.
@@ -69,7 +78,7 @@ pub mod private {
     pub fn sign_with_bytes(message: &[u8], key: PrivateKey) -> CryptoResult<String> {
         let salt_len = pss_salt_len(&key);
         let signing_key = SigningKey::<Sha256>::new_with_salt_len(key, salt_len);
-        let mut rng = rand::thread_rng();
+        let mut rng = os_rng();
         let signature = signing_key.try_sign_with_rng(&mut rng, message)?;
 
         Ok(crate::base64::encode(signature.to_bytes()))
@@ -92,15 +101,20 @@ pub mod private {
         sign_with_bytes(message, key)
     }
 
-    /// Decrypt some data with private key
+    /// Decrypt some data with private key.
+    ///
+    /// PKCS#1 v1.5 in rsa 0.10 uses implicit rejection. A ciphertext of the
+    /// right length under the wrong key, or with broken padding, can come
+    /// back as synthetic plaintext rather than an error. `Ok` is not proof
+    /// the ciphertext was made for this key. A wrong length still errors.
     pub fn decrypt_with(data: &[u8], key: PrivateKey) -> CryptoResult<Vec<u8>> {
         key.decrypt(Pkcs1v15Encrypt, data).map_err(Error::from)
     }
 
     /// Decrypt some data with private key (pkcs1_oaep)
     pub fn decrypt_oaep_with(data: &[u8], key: PrivateKey) -> CryptoResult<Vec<u8>> {
-        let mut rng = rand::thread_rng();
-        key.decrypt_blinded(&mut rng, Oaep::new::<Sha256>(), data)
+        let mut rng = os_rng();
+        key.decrypt_blinded(&mut rng, Oaep::<Sha256>::new(), data)
             .map_err(Error::from)
     }
 
@@ -161,7 +175,7 @@ pub mod public {
     /// Generate a public key from string
     pub fn from_str(input: &str) -> CryptoResult<PublicKey> {
         let input = input.replace("\r\n", "\n");
-        RsaPublicKey::from_pkcs1_pem(&input).map_err(Error::from)
+        PublicKey::from_pkcs1_pem(&input).map_err(Error::from)
     }
 
     /// PKCS#1 DER bytes of the public key — the raw octet string the
@@ -177,7 +191,7 @@ pub mod public {
     /// Inverse of [`to_pkcs1_der`]: rebuild the armored PEM from the stored
     /// PKCS#1 DER so a superseded RSA key can be re-loaded for verification.
     pub fn pem_from_pkcs1_der(der: &[u8]) -> CryptoResult<String> {
-        RsaPublicKey::from_pkcs1_der(der)
+        PublicKey::from_pkcs1_der(der)
             .map_err(Error::from)?
             .to_pkcs1_pem(LineEnding::LF)
             .map_err(Error::from)
@@ -220,15 +234,15 @@ pub mod public {
 
     /// Encrypt a message with public key
     pub fn encrypt_with(data: &[u8], key: PublicKey) -> CryptoResult<Vec<u8>> {
-        let mut rng = rand::thread_rng();
+        let mut rng = os_rng();
         key.encrypt(&mut rng, Pkcs1v15Encrypt, data)
             .map_err(Error::from)
     }
 
     /// Encrypt a message with public key (pksc1_oaep)
     pub fn encrypt_oaep_with(data: &[u8], key: PublicKey) -> CryptoResult<Vec<u8>> {
-        let mut rng = rand::thread_rng();
-        key.encrypt(&mut rng, Oaep::new::<Sha256>(), data)
+        let mut rng = os_rng();
+        key.encrypt(&mut rng, Oaep::<Sha256>::new(), data)
             .map_err(Error::from)
     }
 
@@ -513,5 +527,287 @@ Rp/vTZJD4LIeR91o55BWr+NLY2I52eSY6QIDAQAB
         let mut tampered = message.to_vec();
         tampered[0] ^= 0x01;
         assert!(public::verify_bytes(&tampered, &signature, TEST_PUBLIC_KEY).is_err());
+    }
+
+    // Golden vectors recorded on rsa 0.9.10, before the 0.10 port. They pin
+    // every wire and storage format so a crate upgrade cannot silently
+    // change what stored keys, ciphertexts and signatures mean.
+    // The rsa 0.10 crate ships Wycheproof tests and we are not vendoring them here.
+    const GOLDEN_PUBLIC_DER_HEX: &str = "3082010a0282010100b0cbe34f635936a268ff70181c7dd1226e5fc2639769b6d8c5dbafb4da77dc94106523ee4be6dba9ef7b8c95d521151a10f59fd39b02c1cb6616fc5c2fbec5b562c2c5a53c4d8cf82b9f4b00f7062c6b903b71e53d514098151230345a2b74f79b0324fd9dea0e2f06cae98498dd547d9b71c5fa857cc8080766fc2ba7a73d21d01e88aa37bc66f0c75a0e1646427cb38231402a12855a2bac8cac161deeafbc438542422b7533f0860ec42c2998fa43ae5ba83f82213a5dc571d933ceb46e40e6a05e27ebd6f172476587c270bc2c0d99e2ad3c144d639158cda898d6eab8d01387e2eddd5876469fef4d9243e0b21e47dd68e79056afe34b636239d9e498e90203010001";
+    const GOLDEN_PKCS1_CIPHERTEXT: &str = "Zr1zYvSugqd+IS8i5E3yxDz5wof6HD5V2PyLWhVCiX5QwGfTaEgzkiHtlJSP9vxLRYqM87hLvlxwxISa8w76FQdJUuIDH5Pif8EBynqmQksy0OkRC5mlCVmCAex5QtjcIe9w3U7xTSB+SpHPoDPlY4qRw4KlbMA84GsoMq58eEAVKX/ds29h1PeSpoCv1ezoI1/+XMp6Y5kFqz4Qizcda0g9LMDE0GtfApdINl8oIaNBQAGB1VysxQE7Mr8Fzs44XINYXyBhJjwxV0JNUXatpP2ymTyq20GrfzcTEl88GlxtZxlCqgKJgLWbLbafD/eijDbDzjpCBzLN3epraOJbqg==";
+    const GOLDEN_OAEP_SHA256_CIPHERTEXT: &str = "SG+08D9ta+Iwy2ZUM8ypXBD90l4E3XJx0BR7kPff/SdsA7hYXQF9023L9z/fM2OVec0SNQzVHvDnNI9rRBCS0WYkFgUcLVvuQud5u0JnmBYY02AVGmMFWNp3sjYYxsKEmMGrk2LCyJtxPNn5EPaY3uJOK+OMBA+s0dgffvrgBlzo7D+IwngrSsXD9hA8uGXwdzYd5ZhHLDKHrW/slJf5GnQT5/VHL7nNnZzIDSJjNL4Yu7HfvP7LF5+cqiGALScJ7gUhzYz6Okg1CAcf3xApyT2AhJeErjD4p22hDVRlNZ0hYOhs7ye2HERz51yQN3p+/culdCS4utVYecYe5ayR4A==";
+    const GOLDEN_PSS_SIGNATURE: &str = "JwlbcJ1ElR+ZuWI56P6gUgVS/8VTEwTbFFR+FYUv/3bpry2eHGCbMtNEBEueZowyRSjwmdsdkKlrq35lkyXBcinIa5fRBgr6SBKdzB/Nm9G4C8pFQ0jxbU49diTLoEZMDRjB/ArXwF2e//8tAetHpVlqldrbRKauN4LU7fuO+P4lBFV6c09KKqpFZJoiYZO2/g5xXcYyZStAEQNZhdvG+o0tHcz7HkcRlKnEU4OttrtYqGWMhw/u3K1Dhkc8hzG4k9zbt+DtqeSb3McHY9JT4B+22YTqWHXDmit3D+qQOhElOJqdW41BoVOaTmaHl8SaJhVI03c2zxOxGORZRqtWpw==";
+
+    #[test]
+    fn golden_private_key_pem_round_trips_byte_identically() {
+        let key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        assert_eq!(private::to_string(&key).unwrap().trim(), TEST_PRIVATE_KEY);
+    }
+
+    #[test]
+    fn golden_private_key_accepts_crlf_pem() {
+        let crlf = TEST_PRIVATE_KEY.replace('\n', "\r\n");
+        let key = private::from_str(&crlf).unwrap();
+        assert_eq!(fingerprint(key).unwrap(), FINGERPRINT);
+    }
+
+    #[test]
+    fn golden_public_key_pem_and_der_formats() {
+        let key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        let public = public::from_private(&key).unwrap();
+        assert_eq!(public::to_string(&public).unwrap().trim(), TEST_PUBLIC_KEY);
+        assert_eq!(
+            hex::encode(public::to_pkcs1_der(TEST_PUBLIC_KEY).unwrap()),
+            GOLDEN_PUBLIC_DER_HEX
+        );
+        let der = hex::decode(GOLDEN_PUBLIC_DER_HEX).unwrap();
+        assert_eq!(
+            public::pem_from_pkcs1_der(&der).unwrap().trim(),
+            TEST_PUBLIC_KEY
+        );
+    }
+
+    #[test]
+    fn golden_key_parts() {
+        let key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        assert_eq!(key.size(), 256);
+        // `to_bytes_be` was `BigUint`. 0.10's equivalent is the trimmed
+        // big-endian encoding (no leading zeros).
+        assert_eq!(key.e().to_be_bytes_trimmed_vartime().to_vec(), vec![1, 0, 1]);
+        let n = key.n().to_be_bytes_trimmed_vartime();
+        assert_eq!(n.len(), 256);
+        assert_eq!(n[0], 0xb0);
+    }
+
+    #[test]
+    fn golden_pkcs1_v15_ciphertext_from_0_9_decrypts() {
+        let plain = private::decrypt(GOLDEN_PKCS1_CIPHERTEXT, TEST_PRIVATE_KEY).unwrap();
+        assert_eq!(plain, "golden pkcs1 message");
+    }
+
+    #[test]
+    fn golden_oaep_sha256_ciphertext_from_0_9_decrypts() {
+        let plain = private::decrypt_oaep(GOLDEN_OAEP_SHA256_CIPHERTEXT, TEST_PRIVATE_KEY).unwrap();
+        assert_eq!(plain, "golden oaep message");
+    }
+
+    #[test]
+    fn golden_pkcs1_v15_garbage_is_rejected() {
+        let mut ct = crate::base64::decode(GOLDEN_PKCS1_CIPHERTEXT).unwrap();
+        ct[10] ^= 0x01;
+        let key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        // Either an error or (implicit rejection) a value that is not the plaintext.
+        match private::decrypt_with(&ct, key) {
+            Ok(v) => assert_ne!(v, b"golden pkcs1 message"),
+            Err(_) => {}
+        }
+    }
+
+    #[test]
+    fn golden_oaep_wrong_hash_or_garbage_is_rejected() {
+        let mut ct = crate::base64::decode(GOLDEN_OAEP_SHA256_CIPHERTEXT).unwrap();
+        ct[10] ^= 0x01;
+        let key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        assert!(private::decrypt_oaep_with(&ct, key).is_err());
+    }
+
+    #[test]
+    fn golden_pss_signature_from_0_9_verifies_and_rejects_changes() {
+        public::verify_bytes(b"golden pss message", GOLDEN_PSS_SIGNATURE, TEST_PUBLIC_KEY).unwrap();
+        assert!(
+            public::verify_bytes(b"golden pss messagE", GOLDEN_PSS_SIGNATURE, TEST_PUBLIC_KEY)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn golden_new_signatures_use_max_salt_length() {
+        // A signature made now must carry the max-length salt (emsa size
+        // minus digest minus 2), which is what stored share signatures hold.
+        let sig = private::sign_bytes(b"x", TEST_PRIVATE_KEY).unwrap();
+        public::verify_bytes(b"x", &sig, TEST_PUBLIC_KEY).unwrap();
+        let key = public::from_str(TEST_PUBLIC_KEY).unwrap();
+        let sig_bytes = crate::base64::decode(&sig).unwrap();
+        let signature = Signature::try_from(sig_bytes.as_slice()).unwrap();
+        let strict_digest_salt = VerifyingKey::<Sha256>::new_with_salt_len(key, 32);
+        assert!(strict_digest_salt.verify(b"x", &signature).is_err());
+    }
+
+    #[test]
+    fn fresh_2048_roundtrip_fingerprint_and_width() {
+        let private_key = private::generate().unwrap();
+        assert_eq!(private_key.size() * 8, 2048);
+        assert_eq!(private_key.size(), 256);
+
+        let public_key = public::from_private(&private_key).unwrap();
+        assert_eq!(
+            fingerprint(private_key.clone()).unwrap(),
+            fingerprint(public_key.clone()).unwrap()
+        );
+
+        let signature = private::sign_with_bytes(b"fresh", private_key.clone()).unwrap();
+        assert_eq!(crate::base64::decode(&signature).unwrap().len(), 256);
+        public::verify_with_bytes(b"fresh", &signature, public_key.clone()).unwrap();
+
+        let pkcs1 = public::encrypt_with(b"pkcs1", public_key.clone()).unwrap();
+        assert_eq!(pkcs1.len(), 256);
+        assert_eq!(
+            private::decrypt_with(&pkcs1, private_key.clone()).unwrap(),
+            b"pkcs1"
+        );
+
+        let oaep = public::encrypt_oaep_with(b"oaep", public_key).unwrap();
+        assert_eq!(oaep.len(), 256);
+        assert_eq!(private::decrypt_oaep_with(&oaep, private_key).unwrap(), b"oaep");
+    }
+
+    /// rsa 0.10 PKCS#1 v1.5 decrypt uses implicit rejection. A right-length
+    /// ciphertext with broken padding returns either an error or synthetic
+    /// plaintext. It must not return the original message.
+    #[test]
+    fn pkcs1_v15_corrupt_ciphertext_is_not_the_plaintext() {
+        let private_key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        let public_key = public::from_private(&private_key).unwrap();
+        let original = b"original plaintext";
+        let ct = public::encrypt_with(original, public_key).unwrap();
+        let mut corrupt = ct;
+        corrupt[10] ^= 0x01;
+        match private::decrypt_with(&corrupt, private_key) {
+            Ok(v) => assert_ne!(v, original),
+            Err(_) => {}
+        }
+    }
+
+    /// A 0.10 PSS-SHA256 signature (max salt, 222 bytes on a 2048-bit key)
+    /// verifies in OpenSSL, and OpenSSL PKCS#1 v1.5 / OAEP-SHA256 ciphertexts
+    /// decrypt here. Skips when `openssl` is not on `PATH`.
+    #[test]
+    fn openssl_pss_and_ciphertexts_interop() {
+        let openssl = std::process::Command::new("openssl")
+            .arg("version")
+            .output();
+        let Ok(version) = openssl else {
+            eprintln!("openssl not on PATH, skipping");
+            return;
+        };
+        if !version.status.success() {
+            eprintln!("openssl not on PATH, skipping");
+            return;
+        }
+
+        let private_key = private::from_str(TEST_PRIVATE_KEY).unwrap();
+        let public_pem = public::to_string(&public::from_private(&private_key).unwrap()).unwrap();
+        let message = b"openssl interop message";
+        let signature = crate::base64::decode(
+            &private::sign_with_bytes(message, private_key.clone()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(signature.len(), 256);
+
+        let dir = std::env::temp_dir().join(format!(
+            "hoodik-rsa-openssl-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let pub_path = dir.join("pub.pem");
+        let spki_path = dir.join("spki.pem");
+        let msg_path = dir.join("msg.bin");
+        let sig_path = dir.join("sig.bin");
+        let ct_pkcs1 = dir.join("pkcs1.bin");
+        let ct_oaep = dir.join("oaep.bin");
+        std::fs::write(&pub_path, &public_pem).unwrap();
+        std::fs::write(&msg_path, message).unwrap();
+        std::fs::write(&sig_path, &signature).unwrap();
+
+        // The crate emits PKCS#1 `BEGIN RSA PUBLIC KEY`. pkeyutl -pubin wants SPKI.
+        let convert = std::process::Command::new("openssl")
+            .args(["rsa", "-RSAPublicKey_in", "-pubout", "-in"])
+            .arg(&pub_path)
+            .arg("-out")
+            .arg(&spki_path)
+            .output()
+            .unwrap();
+        assert!(
+            convert.status.success(),
+            "openssl rsa -pubout failed: {}",
+            String::from_utf8_lossy(&convert.stderr)
+        );
+
+        // `pkeyutl -rawin` is OpenSSL 3 only. macOS ships LibreSSL as
+        // `/usr/bin/openssl`, and `openssl dgst -verify` accepts the same
+        // PSS options on both.
+        let verify = std::process::Command::new("openssl")
+            .args(["dgst", "-sha256", "-verify"])
+            .arg(&spki_path)
+            .arg("-signature")
+            .arg(&sig_path)
+            .args([
+                "-sigopt",
+                "rsa_padding_mode:pss",
+                "-sigopt",
+                "rsa_pss_saltlen:222",
+                "-sigopt",
+                "rsa_mgf1_md:sha256",
+            ])
+            .arg(&msg_path)
+            .output()
+            .unwrap();
+        assert!(
+            verify.status.success(),
+            "openssl pss verify failed: {}",
+            String::from_utf8_lossy(&verify.stderr)
+        );
+
+        let enc_pkcs1 = std::process::Command::new("openssl")
+            .args(["pkeyutl", "-encrypt", "-pubin", "-inkey"])
+            .arg(&spki_path)
+            .arg("-in")
+            .arg(&msg_path)
+            .arg("-out")
+            .arg(&ct_pkcs1)
+            .args(["-pkeyopt", "rsa_padding_mode:pkcs1"])
+            .output()
+            .unwrap();
+        assert!(
+            enc_pkcs1.status.success(),
+            "openssl pkcs1 encrypt failed: {}",
+            String::from_utf8_lossy(&enc_pkcs1.stderr)
+        );
+        let pkcs1 = std::fs::read(&ct_pkcs1).unwrap();
+        assert_eq!(
+            private::decrypt_with(&pkcs1, private_key.clone()).unwrap(),
+            message
+        );
+
+        let enc_oaep = std::process::Command::new("openssl")
+            .args(["pkeyutl", "-encrypt", "-pubin", "-inkey"])
+            .arg(&spki_path)
+            .arg("-in")
+            .arg(&msg_path)
+            .arg("-out")
+            .arg(&ct_oaep)
+            .args([
+                "-pkeyopt",
+                "rsa_padding_mode:oaep",
+                "-pkeyopt",
+                "rsa_oaep_md:sha256",
+                "-pkeyopt",
+                "rsa_mgf1_md:sha256",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            enc_oaep.status.success(),
+            "openssl oaep encrypt failed: {}",
+            String::from_utf8_lossy(&enc_oaep.stderr)
+        );
+        let oaep = std::fs::read(&ct_oaep).unwrap();
+        assert_eq!(
+            private::decrypt_oaep_with(&oaep, private_key).unwrap(),
+            message
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

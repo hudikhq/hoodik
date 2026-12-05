@@ -688,6 +688,8 @@
     },
     "panel": {
       "cancelEditing": "Annuler la modification",
+      "copyWithKey": "Copier le lien (avec la clé)",
+      "copyWithoutKey": "Copier le lien (sans la clé)",
       "createLink": "Créer le lien",
       "deleteLink": "Supprimer le lien",
       "deleteLinkTitle": "Supprimer le lien public",
@@ -696,6 +698,8 @@
       "expiredNotice": "Ce lien a expiré. Prolongez son expiration ci-dessous, ou supprimez-le.",
       "fileCreated": "Fichier créé",
       "linkCreated": "Lien créé",
+      "linkKey": "Clé du lien",
+      "linkKeyHelp": "Le destinataire a besoin de cette clé pour ouvrir le fichier.",
       "noExpiry": "Aucune expiration définie",
       "noLinkYet": "Ce fichier n’a pas encore de lien public. Créez-en un pour le partager avec n’importe qui via une URL.",
       "openNewTab": "Ouvrir le lien dans un nouvel onglet",

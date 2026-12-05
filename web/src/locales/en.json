@@ -688,6 +688,8 @@
     },
     "panel": {
       "cancelEditing": "Cancel editing",
+      "copyWithKey": "Copy link (with key)",
+      "copyWithoutKey": "Copy link (without key)",
       "createLink": "Create link",
       "deleteLink": "Delete link",
       "deleteLinkTitle": "Delete public link",
@@ -696,6 +698,8 @@
       "expiredNotice": "This link has expired. Extend its expiry below, or delete it.",
       "fileCreated": "File created",
       "linkCreated": "Link created",
+      "linkKey": "Link key",
+      "linkKeyHelp": "The recipient needs this key to open the file.",
       "noExpiry": "No expiry set",
       "noLinkYet": "This file doesn't have a public link yet. Create one to share it with anyone over a URL.",
       "openNewTab": "Open the link in a new tab",
