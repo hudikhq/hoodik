@@ -27,6 +27,8 @@ export interface Sharing {
   enabled: boolean
   /** Cipher new uploads are encrypted with, advertised to clients via `/api/capabilities`. */
   default_cipher: string
+  /** Cipher new public links are encrypted with, advertised as `link_cipher`. */
+  link_cipher: string
 }
 
 export interface WhitelistOrBlacklist {

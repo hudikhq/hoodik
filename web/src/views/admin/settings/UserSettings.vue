@@ -125,6 +125,25 @@ const data = computed({
             {{ $t('admin.settings.defaultCipherHint') }}
           </p>
         </div>
+
+        <div class="p-3 rounded-xl bg-paper-200 dark:bg-brownish-700/20 border border-paper-200/50 dark:border-brownish-700/30">
+          <label class="block text-xs font-medium mb-1 text-brownish-300 dark:text-brownish-50" for="link_cipher">{{ $t('admin.settings.linkCipher') }}</label>
+          <select
+            id="link_cipher"
+            v-model="data.sharing.link_cipher"
+            :disabled="loading"
+            data-testid="admin-link-cipher-select"
+            class="w-full bg-white dark:bg-brownish-800 border border-paper-300 dark:border-brownish-700 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-redish-500"
+          >
+            <!-- eslint-disable @intlify/vue-i18n/no-raw-text -->
+            <option value="ascon128a">Ascon-128a</option>
+            <option value="aegis256">AEGIS-256</option>
+            <!-- eslint-enable @intlify/vue-i18n/no-raw-text -->
+          </select>
+          <p class="text-xs text-brownish-400 dark:text-brownish-50 leading-relaxed mt-1">
+            {{ $t('admin.settings.linkCipherHint') }}
+          </p>
+        </div>
       </div>
     </div>
 

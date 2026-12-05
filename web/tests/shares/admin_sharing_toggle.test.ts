@@ -49,7 +49,7 @@ function buildSettings(overrides: Partial<Data> = {}): Data {
       email_whitelist: { rules: [] },
       email_blacklist: { rules: [] }
     },
-    sharing: { enabled: true, default_cipher: 'aegis128l' },
+    sharing: { enabled: true, default_cipher: 'aegis128l', link_cipher: 'ascon128a' },
     ...overrides
   } as Data
 }
@@ -78,7 +78,9 @@ describe('Admin UserSettings: sharing kill switch (B16)', () => {
   it('reflects sharing.enabled=false in the toggle state', () => {
     const wrapper = mount(UserSettings, {
       props: {
-        modelValue: buildSettings({ sharing: { enabled: false, default_cipher: 'aegis128l' } }),
+        modelValue: buildSettings({
+          sharing: { enabled: false, default_cipher: 'aegis128l', link_cipher: 'ascon128a' }
+        }),
         loading: false
       }
     })
@@ -155,6 +157,48 @@ describe('Admin UserSettings: default cipher select', () => {
       }
     })
     const select = wrapper.find('[data-testid="admin-default-cipher-select"]')
+    expect((select.element as HTMLSelectElement).disabled).toBe(true)
+  })
+})
+
+describe('Admin UserSettings: link cipher select', () => {
+  it('renders the select bound to settings.sharing.link_cipher', () => {
+    const wrapper = mount(UserSettings, {
+      props: {
+        modelValue: buildSettings(),
+        loading: false
+      }
+    })
+    const select = wrapper.find('[data-testid="admin-link-cipher-select"]')
+    expect(select.exists()).toBe(true)
+    expect((select.element as HTMLSelectElement).value).toBe('ascon128a')
+    const values = wrapper
+      .findAll('[data-testid="admin-link-cipher-select"] option')
+      .map((o) => (o.element as HTMLOptionElement).value)
+    expect(values).toEqual(['ascon128a', 'aegis256'])
+  })
+
+  it('user selection mutates settings.sharing.link_cipher via the v-model binding', async () => {
+    const settings = buildSettings()
+    const wrapper = mount(UserSettings, {
+      props: {
+        modelValue: settings,
+        loading: false
+      }
+    })
+    const select = wrapper.find('[data-testid="admin-link-cipher-select"]')
+    await select.setValue('aegis256')
+    expect(settings.sharing.link_cipher).toBe('aegis256')
+  })
+
+  it('disables the select while save is in flight', () => {
+    const wrapper = mount(UserSettings, {
+      props: {
+        modelValue: buildSettings(),
+        loading: true
+      }
+    })
+    const select = wrapper.find('[data-testid="admin-link-cipher-select"]')
     expect((select.element as HTMLSelectElement).disabled).toBe(true)
   })
 })

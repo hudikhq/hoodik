@@ -16,7 +16,7 @@ function settings(mailer_disable_test?: boolean) {
       email_whitelist: { rules: [] },
       email_blacklist: { rules: [] }
     },
-    sharing: { enabled: true, default_cipher: 'aegis256' },
+    sharing: { enabled: true, default_cipher: 'aegis256', link_cipher: 'ascon128a' },
     mailer_disable_test
   }
 }

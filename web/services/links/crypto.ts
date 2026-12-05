@@ -3,17 +3,25 @@ import type { AppLink, EncryptedAppLink, KeyPair } from 'types'
 
 /**
  * Cipher for a newly created public link. Name, thumbnail and file key are
- * encrypted under a link key from `cryptfns.cipher.generateKey(LINK_CIPHER)`
- * (64 bytes). The key is hex in the URL fragment.
+ * encrypted under a link key from `cryptfns.cipher.generateKey` for this
+ * cipher. The key is hex in the URL fragment.
+ *
+ * The value is the server's `link_cipher` advertisement. Absent or unknown
+ * stays on Ascon-128a, which shipped apps can still list.
  *
  * `cipher == null` on a link is the legacy path: Ascon-128a, including
  * ciphertext that still uses the key's embedded nonce. `decryptString`
  * tries the per-field nonce first and falls back to that layout.
  */
-export const LINK_CIPHER = 'aegis256'
 
 /** Links stored before `links.cipher` existed. */
 export const LEGACY_LINK_CIPHER = 'ascon128a'
+
+export function createLinkCipher(): string {
+  const advertised = cryptfns.cipher.linkCipher()
+  if (advertised === 'ascon128a' || advertised === 'aegis256') return advertised
+  return LEGACY_LINK_CIPHER
+}
 
 /** Link-key blob size, key and embedded nonce together. */
 const LINK_KEY_BYTES: Record<string, number> = {
