@@ -23,7 +23,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: lint
@@ -38,7 +38,7 @@ jobs:
   rust-unit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Free disk space
         # The workspace's debug target/ plus the restored rust-cache overran
         # the runner's ~14 GB before the job split; the SDK purge stays as
@@ -65,7 +65,7 @@ jobs:
       matrix:
         shard: [0, 1, 2]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Free disk space
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
@@ -120,7 +120,7 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://hoodik_test:hoodik_test@localhost:5433/hoodik_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Free disk space
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
@@ -143,8 +143,8 @@ jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
           # Pinned via .nvmrc — transfer WASM uses externref / reference-types
           # which older Node WebAssembly engines reject at parse time.
@@ -168,13 +168,13 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Free disk space
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
             /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
           df -h /
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
           cache: yarn
@@ -214,13 +214,13 @@ jobs:
   e2e-direct:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Free disk space
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
             /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
           df -h /
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
           cache: yarn
@@ -255,11 +255,11 @@ jobs:
   # Branch protection requires a single check named "test". This gate is
   # that name: it succeeds only when every job above did, so the required
   # check stays stable no matter how the jobs behind it are re-arranged.
-  # Only s3-r2-integration may be skipped — it skips itself on forked PRs,
-  # where the bucket credentials are unavailable, and an outside contributor
-  # must not be blocked by a job they cannot run. Every other job skipping is a
-  # pipeline bug, and a gate that waved skips through would let a
-  # misconfigured trigger merge untested code.
+  # Only s3-r2-integration may be skipped — it skips itself on forked PRs
+  # and on Dependabot PRs, where the bucket credentials are unavailable, and
+  # an outside contributor must not be blocked by a job they cannot run.
+  # Every other job skipping is a pipeline bug, and a gate that waved skips
+  # through would let a misconfigured trigger merge untested code.
   test:
     runs-on: ubuntu-latest
     needs: [lint, rust-unit, rust-integration, rust-integration-pg, web, e2e, e2e-direct, s3-r2-integration]
@@ -293,11 +293,11 @@ jobs:
   # bills nothing per request, so the weekly cadence above is free.
   s3-r2-integration:
     runs-on: ubuntu-latest
-    # GitHub secrets aren't available to forked-PR workflows — skip cleanly
-    # instead of failing so external contributors' PRs aren't blocked. The
-    # weekly schedule always runs it; that is the run that keeps the remote
-    # provider honest between same-repo PRs.
-    if: github.event_name == 'schedule' || github.event.pull_request.head.repo.full_name == github.repository
+    # GitHub secrets aren't available to forked-PR workflows, or to
+    # Dependabot (no Actions secrets). Skip cleanly instead of failing so
+    # those PRs aren't blocked. The weekly schedule always runs it; that is
+    # the run that keeps the remote provider honest between same-repo PRs.
+    if: (github.event_name == 'schedule' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]'
     env:
       S3_ENDPOINT: ${{ secrets.R2_TEST_ENDPOINT }}
       S3_REGION: ${{ secrets.R2_TEST_REGION }}
@@ -308,7 +308,7 @@ jobs:
       # deployment docs and the dogfood rig use, so it is what gets tested.
       S3_PATH_STYLE: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
       - uses: awalsh128/cache-apt-pkgs-action@latest
         with:
