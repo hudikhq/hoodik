@@ -497,6 +497,8 @@
     "signature_expired": "Signature has expired, please try again",
     "signature_replayed": "Duplicate request detected",
     "signature_timestamp_skew": "Your device clock appears to be wrong",
+    "staleChunk": "A new version of Hoodik is available but could not be loaded. Reload the page.",
+    "staleChunkReload": "Reload",
     "tar_truncated": "Archive download was interrupted",
     "token_not_found": "Token not found",
     "too_many_attempts": "Too many attempts, please try again later",
