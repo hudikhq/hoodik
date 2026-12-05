@@ -99,12 +99,7 @@ async fn delete_one_batch(bucket: &s3::Bucket, keys: &[String]) -> AppResult<()>
     let body = build_delete_body(keys);
     let body_bytes = body.as_bytes();
 
-    let content_md5 = {
-        use md5::Digest as _;
-        let mut hasher = md5::Md5::new();
-        hasher.update(body_bytes);
-        base64::engine::general_purpose::STANDARD.encode(hasher.finalize())
-    };
+    let content_md5 = content_md5_b64(body_bytes);
 
     let payload_sha = {
         let mut hasher = Sha256::new();
@@ -211,6 +206,14 @@ async fn delete_one_batch(bucket: &s3::Bucket, keys: &[String]) -> AppResult<()>
     Ok(())
 }
 
+/// Base64 MD5 of `body`, the S3 `Content-MD5` header for DeleteObjects.
+fn content_md5_b64(body: &[u8]) -> String {
+    use md5::Digest as _;
+    let mut hasher = md5::Md5::new();
+    hasher.update(body);
+    base64::engine::general_purpose::STANDARD.encode(hasher.finalize())
+}
+
 fn build_delete_body(keys: &[String]) -> String {
     // `Quiet=true` suppresses per-key <Deleted> entries from the response
     // when nothing went wrong; errors still come back.
@@ -296,6 +299,20 @@ mod tests {
             xml_escape("a<b>c&d\"e'f"),
             "a&lt;b&gt;c&amp;d&quot;e&apos;f"
         );
+    }
+
+    #[test]
+    fn content_md5_matches_md5_0_10_vector() {
+        let body = build_delete_body(&["k1".into(), "k2".into()]);
+        assert_eq!(
+            body,
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
+             <Delete><Quiet>true</Quiet>\
+             <Object><Key>k1</Key></Object>\
+             <Object><Key>k2</Key></Object></Delete>"
+        );
+        // base64(MD5(body)), computed with md-5 0.10.6 before the 0.11 bump.
+        assert_eq!(content_md5_b64(body.as_bytes()), "AU5+uP4xXpNivEMmTYiC1w==");
     }
 
     #[test]

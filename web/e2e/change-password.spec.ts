@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test'
-import { authenticator } from 'otplib'
 import {
   randomEmail,
   randomPassword,
@@ -9,6 +8,7 @@ import {
   loginWithTwoFactor,
   logout,
 } from './helpers/auth'
+import { totpCode } from './helpers/totp'
 
 /**
  * Walk from the authenticated file browser to the change-password screen
@@ -66,7 +66,7 @@ test.describe('Change password', () => {
 
     const newPassword = randomPassword()
     await page.locator('#password').fill(newPassword)
-    await page.locator('#token').fill(authenticator.generate(secret))
+    await page.locator('#token').fill(totpCode(secret))
 
     const finished = page.waitForResponse(
       (res) =>
