@@ -12,6 +12,13 @@ pub struct Capabilities {
     pub fork: bool,
     pub default_cipher: String,
 
+    /// Cipher new public links are encrypted with.
+    ///
+    /// Absent means a server from before this field existed. Those servers
+    /// only created Ascon-128a links, so a missing field is `ascon128a`.
+    #[serde(default = "default_link_cipher")]
+    pub link_cipher: String,
+
     /// Whether chunks can be read and written straight from the storage
     /// bucket instead of through this server.
     ///
@@ -43,6 +50,12 @@ fn tar_transfer_default() -> bool {
     true
 }
 
+/// Absence means a server from before link ciphers were advertised. Those
+/// servers created Ascon-128a links only.
+fn default_link_cipher() -> String {
+    "ascon128a".to_string()
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SharingCapabilities {
     pub enabled: bool,
@@ -53,6 +66,7 @@ impl Capabilities {
     pub fn for_enabled(
         enabled: bool,
         default_cipher: String,
+        link_cipher: String,
         direct_transfer: bool,
         tar_transfer: bool,
     ) -> Self {
@@ -70,8 +84,23 @@ impl Capabilities {
             audit_log: true,
             fork: true,
             default_cipher,
+            link_cipher,
             direct_transfer,
             tar_transfer,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Capabilities;
+
+    #[test]
+    fn missing_link_cipher_means_ascon128a() {
+        let caps: Capabilities = serde_json::from_str(
+            r#"{"sharing":{"enabled":true,"roles":[]},"editable_folders":false,"share_groups":false,"audit_log":false,"fork":false,"default_cipher":"aegis128l"}"#,
+        )
+        .unwrap();
+        assert_eq!(caps.link_cipher, "ascon128a");
     }
 }

@@ -1,8 +1,12 @@
-use ::error::AppResult;
+use ::error::{AppResult, Error};
 use chrono::Utc;
 use entity::{links::ActiveModel, ActiveValue, Uuid};
 use serde::{Deserialize, Serialize};
 use validr::*;
+
+/// Ciphers a client may name when creating a link. Anything else is rejected.
+/// Absent means legacy Ascon-128a and is stored as NULL.
+const ALLOWED_CIPHERS: &[&str] = &["aegis256", "ascon128a"];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateLink {
@@ -26,6 +30,11 @@ pub struct CreateLink {
 
     /// Optional date when the link will expire.
     pub expires_at: Option<i64>,
+
+    /// Cipher of the metadata fields. Absent or null stores NULL (legacy
+    /// Ascon-128a). `aegis256` and `ascon128a` are stored as given.
+    #[serde(default)]
+    pub cipher: Option<String>,
 }
 
 impl Validation for CreateLink {
@@ -61,11 +70,20 @@ impl CreateLink {
                 encrypted_link_key: ActiveValue::Set(data.encrypted_link_key.unwrap()),
                 encrypted_thumbnail: ActiveValue::Set(data.encrypted_thumbnail),
                 encrypted_file_key: ActiveValue::Set(data.encrypted_file_key),
+                cipher: ActiveValue::Set(normalize_cipher(data.cipher)?),
                 created_at: ActiveValue::Set(Utc::now().timestamp()),
                 expires_at: ActiveValue::Set(data.expires_at),
             },
             data.signature.unwrap(),
             file_id,
         ))
+    }
+}
+
+fn normalize_cipher(cipher: Option<String>) -> AppResult<Option<String>> {
+    match cipher.as_deref() {
+        None => Ok(None),
+        Some(value) if ALLOWED_CIPHERS.contains(&value) => Ok(Some(value.to_string())),
+        Some(_) => Err(Error::as_validation("cipher", "unknown_cipher")),
     }
 }

@@ -193,6 +193,8 @@
       "defaultQuota": "Standard-Speicherkontingent",
       "defaultQuotaHint": "Gilt für neue Benutzer bei der Registrierung. Bestehende Benutzer behalten ihr aktuelles Kontingent.",
       "emailFilters": "E-Mail-Filter",
+      "linkCipher": "Link-Verschlüsselung",
+      "linkCipherHint": "AEGIS-256-Links können von Hoodik-Apps älter als 2.6.3 nicht aufgelistet werden. Ascon-128a beibehalten, bis die Nutzer aktualisiert haben.",
       "registration": "Registrierung",
       "requireEmailVerification": "E-Mail-Verifizierung erforderlich",
       "requireEmailVerificationHint": "Neue Benutzer müssen einen Verifizierungslink anklicken, bevor sie sich anmelden können.",

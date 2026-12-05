@@ -246,6 +246,12 @@ export interface Capabilities {
   audit_log: boolean
   fork: boolean
   default_cipher?: string
+  /**
+   * Cipher new public links are encrypted with.
+   * Absent means a server from before the field existed, which only created
+   * Ascon-128a links, so callers must treat a missing value as `ascon128a`.
+   */
+  link_cipher?: string
   server_version?: string
   /**
    * Whether this server can hand out presigned URLs so chunks move straight

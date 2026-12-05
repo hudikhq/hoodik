@@ -193,6 +193,8 @@
       "defaultQuota": "Zadana kvota pohrane",
       "defaultQuotaHint": "Primjenjuje se na nove korisnike pri registraciji. Postojeći korisnici zadržavaju trenutnu kvotu.",
       "emailFilters": "Email filteri",
+      "linkCipher": "Cipher javnih linkova",
+      "linkCipherHint": "Hoodik aplikacije starije od 2.6.3 ne mogu prikazati AEGIS-256 linkove na popisu. Zadrži Ascon-128a dok korisnici ne ažuriraju aplikaciju.",
       "registration": "Registracija",
       "requireEmailVerification": "Zahtijevaj potvrdu emaila",
       "requireEmailVerificationHint": "Novi korisnici moraju kliknuti link za potvrdu prije prijave.",

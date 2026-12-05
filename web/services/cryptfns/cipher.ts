@@ -11,6 +11,13 @@ import {
 let currentDefaultCipher = 'aegis128l'
 
 /**
+ * Cipher for a new public link. Starts as Ascon-128a, and stays there when
+ * the advertisement is missing or names something else: shipped apps cannot
+ * list AEGIS-256 links.
+ */
+let currentLinkCipher = 'ascon128a'
+
+/**
  * Cipher identifier used for new file uploads. The value comes from the
  * server's `GET /api/capabilities` advertisement; until that response
  * arrives it matches the Rust `cryptfns::cipher::DEFAULT` constant.
@@ -22,6 +29,15 @@ export function defaultCipher(): string {
 
 export function setDefaultCipher(cipher: string): void {
   currentDefaultCipher = cipher
+}
+
+/** Cipher for a new public link. See {@link setLinkCipher}. */
+export function linkCipher(): string {
+  return currentLinkCipher
+}
+
+export function setLinkCipher(cipher: string | null | undefined): void {
+  currentLinkCipher = cipher === 'ascon128a' || cipher === 'aegis256' ? cipher : 'ascon128a'
 }
 
 /**

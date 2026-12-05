@@ -193,6 +193,8 @@
       "defaultQuota": "Quota de stockage par défaut",
       "defaultQuotaHint": "Appliqué aux nouveaux utilisateurs à l’inscription. Les utilisateurs existants conservent leur quota actuel.",
       "emailFilters": "Filtres d’e-mail",
+      "linkCipher": "Chiffrement des liens",
+      "linkCipherHint": "Les liens AEGIS-256 ne peuvent pas être listés par les applications Hoodik antérieures à 2.6.3. Conservez Ascon-128a tant que vos utilisateurs n'ont pas mis à jour.",
       "registration": "Inscription",
       "requireEmailVerification": "Exiger la vérification de l’adresse e-mail",
       "requireEmailVerificationHint": "Les nouveaux utilisateurs doivent cliquer sur un lien de vérification avant de pouvoir se connecter.",
