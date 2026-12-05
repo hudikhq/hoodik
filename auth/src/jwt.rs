@@ -171,3 +171,93 @@ pub(crate) fn extract_transfer_claims(token: &str, secret: &str) -> AppResult<Tr
         .map_err(Error::from)
         .map(|data| data.claims)
 }
+
+#[cfg(test)]
+mod golden_tests {
+    use super::*;
+
+    // Tokens produced by the jsonwebtoken 10.3.0 server (master before the
+    // jsonwebtoken 12 bump) for fixed claims and secret. Sessions issued by
+    // an old server must keep validating after the upgrade, and the new
+    // server must keep issuing the same bytes for the same claims.
+    const SECRET: &str = "golden-secret";
+    const OLD_SESSION_JWT: &str = "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnb2xkZW4taXNzdWVyIiwic3ViIjoiMTExMTExMTEtMjIyMi0zMzMzLTQ0NDQtNTU1NTU1NTU1NTU1IiwiZXhwIjo0MTAyNDQ0ODAwLCJpYXQiOjE3NjQ4MDY0MDAsImRldmljZSI6IjY2NjY2NjY2LTc3NzctODg4OC05OTk5LWFhYWFhYWFhYWFhYSIsInJvbGUiOiJhZG1pbiIsInF1b3RhIjoxMDI0fQ.SY-h2WEr17bRPW6CNRWFl93wXgjzDqUyfpn7cE-pTuw";
+    const OLD_TRANSFER_JWT: &str = "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ0cmFuc2ZlciIsInN1YiI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsImV4cCI6NDEwMjQ0NDgwMCwiaWF0IjoxNzY0ODA2NDAwLCJwYXRoIjoiZG93bmxvYWQvNjY2NjY2NjYtNzc3Ny04ODg4LTk5OTktYWFhYWFhYWFhYWFhIn0.HPlmlN0O9bjVUgzB4K5xNPVcKbAL1RSeHXDBRH_V6LM";
+
+    fn session_claims(exp: i64) -> Claims {
+        Claims {
+            iss: "golden-issuer".into(),
+            sub: entity::Uuid::parse_str("11111111-2222-3333-4444-555555555555").unwrap(),
+            exp,
+            iat: 1764806400,
+            device: entity::Uuid::parse_str("66666666-7777-8888-9999-aaaaaaaaaaaa").unwrap(),
+            role: Some("admin".into()),
+            quota: Some(1024),
+        }
+    }
+
+    fn transfer_claims() -> TransferClaims {
+        TransferClaims {
+            iss: "transfer".into(),
+            sub: entity::Uuid::parse_str("11111111-2222-3333-4444-555555555555").unwrap(),
+            exp: 4102444800,
+            iat: 1764806400,
+            path: "download/66666666-7777-8888-9999-aaaaaaaaaaaa".into(),
+        }
+    }
+
+    #[test]
+    fn old_server_tokens_still_validate() {
+        let claims = extract(OLD_SESSION_JWT, SECRET).unwrap();
+        assert_eq!(claims.iss, "golden-issuer");
+        assert_eq!(claims.role.as_deref(), Some("admin"));
+        assert_eq!(claims.quota, Some(1024));
+
+        let transfer = extract_transfer_claims(OLD_TRANSFER_JWT, SECRET).unwrap();
+        assert_eq!(
+            transfer.path,
+            "download/66666666-7777-8888-9999-aaaaaaaaaaaa"
+        );
+    }
+
+    #[test]
+    fn new_server_issues_identical_tokens() {
+        let session = jsonwebtoken::encode(
+            &jsonwebtoken::Header::default(),
+            &session_claims(4102444800),
+            &encoding_key(SECRET).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(session, OLD_SESSION_JWT);
+        assert_eq!(
+            generate_transfer_token(&transfer_claims(), SECRET).unwrap(),
+            OLD_TRANSFER_JWT
+        );
+    }
+
+    #[test]
+    fn expired_tokens_still_extract_for_refresh() {
+        // Refresh accepts an expired access JWT, so extract keeps
+        // validate_exp off. jsonwebtoken 12 must not change that.
+        let token = jsonwebtoken::encode(
+            &jsonwebtoken::Header::default(),
+            &session_claims(1),
+            &encoding_key(SECRET).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(extract(&token, SECRET).unwrap().exp, 1);
+    }
+
+    #[test]
+    fn wrong_secret_and_other_algorithms_are_rejected() {
+        assert!(extract(OLD_SESSION_JWT, "other-secret").is_err());
+        let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS512);
+        header.typ = Some("JWT".into());
+        assert!(jsonwebtoken::encode(
+            &header,
+            &session_claims(4102444800),
+            &encoding_key(SECRET).unwrap()
+        )
+        .is_err());
+    }
+}
