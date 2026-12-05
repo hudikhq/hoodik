@@ -4,7 +4,7 @@
 
 - Rust (stable, >= 1.91) via [rustup](https://rustup.rs/)
 - Node.js 22 (see [.nvmrc](.nvmrc)) and [Yarn](https://yarnpkg.com/) (`npm install -g yarn`)
-- [wasm-pack](https://rustwasm.github.io/wasm-pack/installer/)
+- [wasm-pack](https://crates.io/crates/wasm-pack) (`cargo install --locked --force wasm-pack@0.15.1`)
 - [bacon](https://crates.io/crates/bacon) (`cargo install --locked bacon`)
 - [just](https://just.systems/) (`cargo install just`)
 - Docker (for MinIO / PostgreSQL dev services)

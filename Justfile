@@ -358,6 +358,9 @@ setup:
         cp .env.example .env
     fi
 
+    echo "Installing wasm-pack..."
+    cargo install --locked --force wasm-pack@0.15.1
+
     echo "Building WASM crates..."
     just wasm
 
