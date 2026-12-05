@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { authenticator } from 'otplib'
+import { totpCode } from './totp'
 
 export function randomEmail() {
   return `test+${Math.floor(Math.random() * 1e9)}@test.com`
@@ -86,7 +86,7 @@ export async function createUserWithTwoFactor(page: Page, email: string, passwor
   await page.waitForURL('**/register/two-factor')
 
   const secret = await page.locator('#secret').inputValue()
-  const token = authenticator.generate(secret)
+  const token = totpCode(secret)
   await page.locator('#token').fill(token)
   await page.getByRole('button', { name: 'Register with 2FA' }).click()
   await page.waitForURL('**/')
@@ -138,7 +138,7 @@ export async function loginWithTwoFactor(page: Page, email: string, password: st
 
   // Type it the way a person does — focus advances box to box, and the form
   // submits itself on the sixth digit.
-  await page.keyboard.type(authenticator.generate(secret))
+  await page.keyboard.type(totpCode(secret))
   await page.waitForURL('**/')
   await dismissConnectPrompt(page)
 }

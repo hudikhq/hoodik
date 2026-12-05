@@ -813,3 +813,75 @@ pub(crate) fn compute_chunk_count(total_size: u64) -> u64 {
 fn short_id(id: &str) -> &str {
     id.get(..8).unwrap_or(id)
 }
+
+#[cfg(test)]
+mod hash_vectors {
+    use super::HashState;
+    use crate::config::UploadHashOptions;
+
+    /// Plaintext digests computed with the digest 0.10 crates
+    /// (md-5 0.10.6, sha1 0.10.6, sha2 0.10.9, blake2 0.10.6)
+    /// before this crate moved to 0.11. `update` is split in half so a
+    /// change in incremental hashing fails even when one-shot still matches.
+    struct Vector {
+        data: &'static [u8],
+        md5: &'static str,
+        sha1: &'static str,
+        sha256: &'static str,
+        blake2b: &'static str,
+    }
+
+    const VECTORS: &[Vector] = &[
+        Vector {
+            data: b"",
+            md5: "d41d8cd98f00b204e9800998ecf8427e",
+            sha1: "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+            sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            blake2b: "786a02f742015903c6c6fd852552d272912f4740e15847618a86e217f71f5419d25e1031afee585313896444934eb04b903a685b1448b755d56f701afe9be2ce",
+        },
+        Vector {
+            data: b"abc",
+            md5: "900150983cd24fb0d6963f7d28e17f72",
+            sha1: "a9993e364706816aba3e25717850c26c9cd0d89d",
+            sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            blake2b: "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923",
+        },
+        Vector {
+            data: b"hoodik-hash-kat-v1",
+            md5: "bfc05a290445467b08d6395174670e41",
+            sha1: "e73df79adc2cc7d9f744892163823a5a31cb6160",
+            sha256: "7933a7d89be83851d5628e67513146985a15db09d2623f4c5791fa6383c9a6ba",
+            blake2b: "b76a1a267a6e9764b7dc824d17dac3f84cfe9b252fbb364a1f49133471145cf9c619e18ecec0ddd37bf892090b461477a249d4f4e6e4f8da66adb4ffb38bf632",
+        },
+        Vector {
+            data: b"The quick brown fox jumps over the lazy dog",
+            md5: "9e107d9d372bb6826bd81d3542a419d6",
+            sha1: "2fd4e1c67a2d28fced849ee1bb76e7391b93eb12",
+            sha256: "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592",
+            blake2b: "a8add4bdddfd93e4877d2746e62817b116364a1fa7bc148d95090bc7333b3673f82401cf7aa2e4cb1ecd90296e3f14cb5413f8ed77be73045b13914cdcd6a918",
+        },
+    ];
+
+    fn hash_split(data: &[u8]) -> crate::types::FileHashes {
+        let mut state = HashState::new(&UploadHashOptions::default());
+        if data.is_empty() {
+            state.update_inline(data);
+        } else {
+            let mid = data.len() / 2;
+            state.update_inline(&data[..mid]);
+            state.update_inline(&data[mid..]);
+        }
+        state.finalize()
+    }
+
+    #[test]
+    fn incremental_hashes_match_digest_0_10() {
+        for vector in VECTORS {
+            let got = hash_split(vector.data);
+            assert_eq!(got.md5.as_deref(), Some(vector.md5), "md5");
+            assert_eq!(got.sha1.as_deref(), Some(vector.sha1), "sha1");
+            assert_eq!(got.sha256, vector.sha256, "sha256");
+            assert_eq!(got.blake2b.as_deref(), Some(vector.blake2b), "blake2b");
+        }
+    }
+}
