@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { SHARED_WITH_ME_DIR_ID } from '!/constants'
+import { installChunkReload } from '@/services/chunk-reload'
 
 const router = createRouter({
   history: createWebHistory(`/`),
@@ -260,5 +261,9 @@ router.beforeEach(async (to) => {
   if (to.meta?.requiresGroups === true && !caps.shareGroups) return { name: 'share-public' }
   return true
 })
+
+// A tab opened before a deploy still holds the old route graph. When one of
+// its hashed chunks 404s, reload once onto the URL the click was aiming at.
+installChunkReload(router)
 
 export default router

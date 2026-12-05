@@ -497,6 +497,8 @@
     "signature_expired": "Potpis je istekao, pokušaj ponovno",
     "signature_replayed": "Otkriven je duplicirani zahtjev",
     "signature_timestamp_skew": "Čini se da sat na tvom uređaju nije točan",
+    "staleChunk": "Nova verzija Hoodika je dostupna, ali nije se mogla učitati. Osvježi stranicu.",
+    "staleChunkReload": "Osvježi",
     "tar_truncated": "Download arhive je prekinut",
     "token_not_found": "Token nije pronađen",
     "too_many_attempts": "Previše pokušaja, pokušaj ponovno kasnije",

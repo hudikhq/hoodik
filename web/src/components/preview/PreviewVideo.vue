@@ -3,6 +3,7 @@ import { ref, watch, onUnmounted } from 'vue'
 import type { Preview } from '!/preview'
 import SpinnerIcon from '../ui/SpinnerIcon.vue'
 import * as logger from '!/logger'
+import { mseBufferMime, playbackMime } from '!/preview/video'
 
 const props = defineProps<{
   modelValue: Preview
@@ -11,80 +12,66 @@ const props = defineProps<{
 const blobUrl = ref<string>()
 const progress = ref(0)
 const error = ref<string>()
+const videoKey = ref(0)
 
 let mediaSource: MediaSource | null = null
 let abortController: AbortController | null = null
+let loadGeneration = 0
 
-function cleanup() {
-  abortController?.abort()
-  abortController = null
-  if (blobUrl.value) {
-    URL.revokeObjectURL(blobUrl.value)
-    blobUrl.value = undefined
-  }
+function releasePlayback() {
+  videoKey.value += 1
+  const url = blobUrl.value
+  blobUrl.value = undefined
+  if (url) URL.revokeObjectURL(url)
   if (mediaSource?.readyState === 'open') {
-    try { mediaSource.endOfStream() } catch { /* endOfStream throws if the stream is already closed */ }
+    try {
+      mediaSource.endOfStream()
+    } catch {
+      /* endOfStream throws if the stream is already closed */
+    }
   }
   mediaSource = null
 }
 
-/**
- * Returns the bare container MIME string to pass to addSourceBuffer(), or null
- * if MSE cannot handle this format at all. We intentionally avoid codec
- * strings (e.g. avc1.42E01E) because isTypeSupported() can return true for
- * H.264 Baseline while the actual video is HEVC or H.264 High Profile —
- * causing appendBuffer() to fail. Bare types let the browser auto-detect the
- * codec from the bitstream.
- */
-function getCodecMime(mime: string): string | null {
-  if (!('MediaSource' in window)) {
-    logger.debug('[video-preview] MediaSource API not available in this browser')
-    return null
-  }
-  const mseType: Record<string, string> = {
-    'video/mp4':       'video/mp4',
-    'video/quicktime': 'video/mp4',  // Chrome/Firefox map QuickTime → mp4 in MSE
-    'video/webm':      'video/webm',
-  }
-  const t = mseType[mime]
-  if (!t) {
-    logger.debug(`[video-preview] MIME type "${mime}" has no MSE mapping — will use full download`)
-    return null
-  }
-  const supported = MediaSource.isTypeSupported(t)
-  logger.debug(`[video-preview] MediaSource.isTypeSupported("${t}") = ${supported}`)
-  return supported ? t : null
+function cleanup() {
+  abortController?.abort()
+  abortController = null
+  releasePlayback()
 }
 
-/**
- * Scan the first chunk of an MP4 file to see if `moov` appears before any
- * large `mdat`. Fast-start MP4s (phones, modern encoders) put moov first so
- * MSE can start playing after just the first chunk. Non-fast-start files have
- * moov at the end, meaning MSE offers no streaming benefit.
- */
-function hasMoovBeforeMdat(data: Uint8Array): boolean {
+function supportsMime(mime: string): boolean {
+  return typeof MediaSource !== 'undefined' && MediaSource.isTypeSupported(mime)
+}
+
+function concatBytes(parts: Uint8Array[]): Uint8Array {
+  const total = parts.reduce((sum, part) => sum + part.length, 0)
+  const combined = new Uint8Array(total)
   let offset = 0
-  while (offset + 8 <= data.length) {
-    const size =
-      ((data[offset] << 24) | (data[offset + 1] << 16) | (data[offset + 2] << 8) | data[offset + 3]) >>> 0
-    const type = String.fromCharCode(
-      data[offset + 4], data[offset + 5], data[offset + 6], data[offset + 7]
-    )
-    if (type === 'moov') return true
-    if (type === 'mdat') return false  // mdat came first → non-fast-start
-    if (size === 0 || size < 8) break   // end-of-file box or corrupt
-    offset += size
+  for (const part of parts) {
+    combined.set(part, offset)
+    offset += part.length
   }
-  return false
+  return combined
+}
+
+function onVideoError(event: Event) {
+  if (mediaSource) return
+  const video = event.target as HTMLVideoElement
+  const src = video.currentSrc || video.src
+  if (!blobUrl.value || src !== blobUrl.value || !video.error) return
+  error.value = video.error.message || `Media error ${video.error.code}`
+  logger.error('[video-preview] playback failed', video.error)
 }
 
 async function load() {
   cleanup()
+  const generation = ++loadGeneration
   progress.value = 0
   error.value = undefined
 
   abortController = new AbortController()
   const signal = abortController.signal
+  const current = () => generation === loadGeneration && !signal.aborted
 
   const preview = props.modelValue
   const totalChunks = preview.chunks
@@ -92,134 +79,177 @@ async function load() {
   logger.debug(`[video-preview] opening "${preview.name}" — mime=${preview.mime} chunks=${totalChunks}`)
 
   if (!totalChunks) {
-    // No per-chunk API (e.g. LinkPreview) — download full buffer at once
     logger.debug('[video-preview] no chunk API available — falling back to preview.load()')
     try {
       const data = await preview.load()
-      if (signal.aborted) return
-      blobUrl.value = URL.createObjectURL(new Blob([data], { type: preview.mime }))
+      if (!current()) return
+      showBlob(data, playbackMime(preview.mime, data, preview.name))
       progress.value = 100
     } catch (e) {
-      if (signal.aborted) return
+      if (!current()) return
       error.value = e instanceof Error ? e.message : 'Failed to load video'
       logger.error('[video-preview] preview.load() failed', e)
     }
     return
   }
 
-  const codecMime = getCodecMime(preview.mime)
+  let chunk0: Uint8Array
+  try {
+    chunk0 = await preview.loadChunk(0, signal)
+  } catch (e) {
+    if (!current()) return
+    error.value = e instanceof Error ? e.message : 'Failed to load video'
+    logger.error('[video-preview] chunk 0 failed', e)
+    return
+  }
+  if (!current()) return
+  progress.value = Math.round((1 / totalChunks) * 100)
+
+  const mime = playbackMime(preview.mime, chunk0, preview.name)
+  const codecMime = mseBufferMime(preview.mime, chunk0, supportsMime)
   if (!codecMime) {
-    logger.debug('[video-preview] no MSE support for this format — using full download')
-    await downloadFull(preview, totalChunks, undefined, signal)
+    logger.debug(`[video-preview] not an MSE stream — full download as ${mime}`)
+    await downloadFull(preview, totalChunks, [chunk0], signal, generation, mime)
     return
   }
 
-  // For MP4/QuickTime: pre-fetch chunk 0 to detect fast-start (moov before mdat).
-  // We always attempt MSE regardless — chunk0 is passed through so it isn't re-fetched.
-  // If MSE fails mid-stream (e.g. non-fast-start moov at end, unsupported codec),
-  // streamMSE's catch block falls back to downloadFull() with chunk0 already in hand.
-  if (preview.mime === 'video/mp4' || preview.mime === 'video/quicktime') {
-    logger.debug('[video-preview] MP4/QuickTime detected — fetching chunk 0 to check for fast-start')
-    const chunk0 = await preview.loadChunk(0, signal)
-    if (signal.aborted) return
-    progress.value = Math.round((1 / totalChunks) * 100)
-    const fastStart = hasMoovBeforeMdat(chunk0)
-    logger.debug(`[video-preview] fast-start (moov before mdat) = ${fastStart} — attempting MSE stream regardless`)
-    await streamMSE(preview, totalChunks, codecMime, signal, chunk0)
-  } else {
-    logger.debug(`[video-preview] streaming "${preview.mime}" via MSE with "${codecMime}"`)
-    await streamMSE(preview, totalChunks, codecMime, signal)
-  }
+  logger.debug(`[video-preview] streaming via MSE with "${codecMime}"`)
+  const attempt = await streamMSE(preview, totalChunks, codecMime, signal, generation, chunk0)
+  if (!current()) return
+  if (attempt.ok) return
+
+  // The MediaSource is already gone. `signal` is still live, so the chunks
+  // MSE already decrypted are reused instead of aborted and fetched again.
+  logger.error(
+    '[video-preview] streamMSE: MSE streaming failed — falling back to full download',
+    attempt.reason
+  )
+  await downloadFull(preview, totalChunks, attempt.parts, signal, generation, mime)
 }
 
-/**
- * Stream via MediaSource Extensions: the <video> element becomes visible immediately
- * and starts playing as soon as the browser has buffered enough data (usually after
- * the first chunk). Falls back to downloadFull() if appendBuffer throws
- * (e.g. non-fast-start MP4 with moov at end, or unsupported codec variant).
- */
-function appendChunk(sb: SourceBuffer, chunk: Uint8Array): Promise<void> {
+function appendChunk(sb: SourceBuffer, chunk: Uint8Array, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    sb.addEventListener('updateend', () => resolve(), { once: true })
-    sb.addEventListener('error', (e) => reject(e), { once: true })
-    sb.appendBuffer(chunk)
+    if (signal.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'))
+      return
+    }
+
+    const finish = (error?: unknown) => {
+      sb.removeEventListener('updateend', onUpdate)
+      sb.removeEventListener('error', onError)
+      signal.removeEventListener('abort', onAbort)
+      if (error) reject(error)
+      else resolve()
+    }
+    const onUpdate = () => finish()
+    const onError = (event: Event) => finish(event)
+    const onAbort = () => finish(new DOMException('Aborted', 'AbortError'))
+
+    sb.addEventListener('updateend', onUpdate)
+    sb.addEventListener('error', onError)
+    signal.addEventListener('abort', onAbort)
+    try {
+      sb.appendBuffer(chunk)
+    } catch (e) {
+      finish(e)
+    }
   })
 }
 
-async function streamMSE(preview: Preview, totalChunks: number, codecMime: string, signal: AbortSignal, chunk0?: Uint8Array) {
-  logger.debug(`[video-preview] streamMSE: starting MSE stream — codecMime="${codecMime}" totalChunks=${totalChunks}`)
+async function streamMSE(
+  preview: Preview,
+  totalChunks: number,
+  codecMime: string,
+  signal: AbortSignal,
+  generation: number,
+  chunk0: Uint8Array
+): Promise<{ ok: boolean; parts: Uint8Array[]; reason?: unknown }> {
+  const parts: Uint8Array[] = []
+  const current = () => generation === loadGeneration && !signal.aborted
   mediaSource = new MediaSource()
-  blobUrl.value = URL.createObjectURL(mediaSource)
   const ms = mediaSource
+  blobUrl.value = URL.createObjectURL(ms)
 
   try {
     const sb = await new Promise<SourceBuffer>((resolve, reject) => {
-      ms.addEventListener('sourceopen', () => {
-        logger.debug('[video-preview] streamMSE: sourceopen fired — adding SourceBuffer')
-        try {
-          const buf = ms.addSourceBuffer(codecMime)
-          resolve(buf)
-        } catch (e) {
-          logger.error('[video-preview] streamMSE: addSourceBuffer failed', e)
+      ms.addEventListener(
+        'sourceopen',
+        () => {
+          logger.debug('[video-preview] streamMSE: sourceopen fired — adding SourceBuffer')
+          try {
+            resolve(ms.addSourceBuffer(codecMime))
+          } catch (e) {
+            logger.error('[video-preview] streamMSE: addSourceBuffer failed', e)
+            reject(e)
+          }
+        },
+        { once: true }
+      )
+      ms.addEventListener(
+        'error',
+        (e) => {
+          logger.error('[video-preview] streamMSE: MediaSource error event', e)
           reject(e)
-        }
-      }, { once: true })
-      ms.addEventListener('error', (e) => {
-        logger.error('[video-preview] streamMSE: MediaSource error event', e)
-        reject(e)
-      }, { once: true })
+        },
+        { once: true }
+      )
       signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })
     })
 
     for (let i = 0; i < totalChunks; i++) {
-      if (signal.aborted) return
-      const chunk = i === 0 && chunk0 ? chunk0 : await preview.loadChunk(i, signal)
-      if (signal.aborted) return
+      if (!current()) return { ok: false, parts }
+      const chunk = i === 0 ? chunk0 : await preview.loadChunk(i, signal)
+      if (!current()) return { ok: false, parts }
+      parts.push(chunk)
       logger.debug(`[video-preview] streamMSE: appending chunk ${i + 1}/${totalChunks} (${chunk.length} bytes)`)
-      await appendChunk(sb, chunk)
+      await appendChunk(sb, chunk, signal)
       progress.value = Math.round(((i + 1) / totalChunks) * 100)
     }
 
-    if (ms.readyState === 'open') {
-      ms.endOfStream()
+    // Firefox reports a successful append for a non-fragmented MP4 and then
+    // buffers nothing. That is a failed stream, not a playable one.
+    if (sb.buffered.length === 0) {
+      throw new Error('SourceBuffer buffered nothing')
     }
-  } catch (e) {
-    if (signal.aborted) return
-    // Container incompatible with MSE — fall back to full download.
-    // Pass chunk0 so it isn't re-fetched.
-    logger.error('[video-preview] streamMSE: MSE streaming failed — falling back to full download', e)
-    cleanup()
-    await downloadFull(preview, totalChunks, chunk0, signal)
+
+    if (ms.readyState === 'open') ms.endOfStream()
+    return { ok: true, parts }
+  } catch (reason) {
+    if (!current()) return { ok: false, parts }
+    releasePlayback()
+    return { ok: false, parts, reason }
   }
 }
 
-/**
- * Fallback: download all chunks, concatenate, then create a blob URL.
- * chunk0 may already be in hand (passed from pre-fetch or failed MSE attempt).
- */
-async function downloadFull(preview: Preview, totalChunks: number, chunk0?: Uint8Array, signal?: AbortSignal) {
-  logger.debug(`[video-preview] downloadFull: starting full download — totalChunks=${totalChunks}`)
-  try {
-    const parts: Uint8Array[] = chunk0 ? [chunk0] : []
-    let totalBytes = chunk0 ? chunk0.length : 0
+function showBlob(data: Uint8Array, type: string) {
+  videoKey.value += 1
+  blobUrl.value = URL.createObjectURL(new Blob([data], { type }))
+}
 
-    for (let i = chunk0 ? 1 : 0; i < totalChunks; i++) {
-      if (signal?.aborted) return
+async function downloadFull(
+  preview: Preview,
+  totalChunks: number,
+  have: Uint8Array[],
+  signal: AbortSignal,
+  generation: number,
+  mime: string
+) {
+  logger.debug(`[video-preview] downloadFull: starting full download — totalChunks=${totalChunks} have=${have.length}`)
+  const current = () => generation === loadGeneration && !signal.aborted
+  try {
+    const parts = have.slice()
+    for (let i = parts.length; i < totalChunks; i++) {
+      if (!current()) return
       const chunk = await preview.loadChunk(i, signal)
-      if (signal?.aborted) return
+      if (!current()) return
       parts.push(chunk)
-      totalBytes += chunk.length
       progress.value = Math.round(((i + 1) / totalChunks) * 100)
     }
-    const combined = new Uint8Array(totalBytes)
-    let offset = 0
-    for (const p of parts) {
-      combined.set(p, offset)
-      offset += p.length
-    }
-    blobUrl.value = URL.createObjectURL(new Blob([combined], { type: preview.mime }))
+    if (!current()) return
+    showBlob(concatBytes(parts), mime)
+    progress.value = 100
   } catch (e) {
-    if (signal?.aborted) return
+    if (!current()) return
     error.value = e instanceof Error ? e.message : 'Failed to load video'
     logger.error('[video-preview] downloadFull: failed', e)
   }
@@ -245,7 +275,14 @@ onUnmounted(cleanup)
 
   <!-- Video visible: in MSE mode this appears immediately; in fallback mode after full download -->
   <div v-else class="flex flex-col items-center w-full h-full">
-    <video :src="blobUrl" controls autoplay class="max-w-full max-h-[calc(100%-2.5rem)]" />
+    <video
+      :key="videoKey"
+      :src="blobUrl"
+      controls
+      autoplay
+      class="max-w-full max-h-[calc(100%-2.5rem)]"
+      @error="onVideoError"
+    />
     <!-- Progress bar shown while MSE is still streaming remaining chunks -->
     <div v-if="progress < 100" class="w-64 h-2 bg-brownish-700 rounded-full overflow-hidden mt-2">
       <div class="h-full bg-greeny-400 transition-all" :style="{ width: `${progress}%` }" />
