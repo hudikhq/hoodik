@@ -34,6 +34,12 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 wasm-bindgen = "0.2.114"
 getrandom = { version = "^0.2", features = ["js"] }
+# rsa 0.10 keygen and blinding take `rand_core` 0.10, via getrandom 0.4
+# `SysRng`. wasm32-unknown-unknown has no backend until `wasm_js` is on.
+# Same idea as the 0.2 `js` feature above: enable it on this direct
+# dependency so it reaches the copy rsa already pulls. Every other module
+# stays on getrandom 0.2. `rand` 0.8 is left alone.
+getrandom04 = { package = "getrandom", version = "0.4", features = ["sys_rng", "wasm_js"] }
 ascon-aead = "^0.4"
 crc = "^3"
 chacha20poly1305 = "0.10.1"

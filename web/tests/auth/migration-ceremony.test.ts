@@ -317,6 +317,65 @@ describe('legacy -> curve25519 migration ceremony', () => {
     expect(vi.mocked(notify)).toHaveBeenCalled()
   })
 
+  it('UNIT: a file key that decrypts to non-hex UTF-8 aborts the ceremony and keeps the RSA key', async () => {
+    const encrypted = await cryptfns.rsa.encryptMessage('not-a-key', rsaKp.publicKey as string)
+    expect(await cryptfns.rsa.decryptMessage(rsaKp.input as string, encrypted)).toBe('not-a-key')
+
+    migrationKeys = {
+      keys: [{ file_id: 'f0', encrypted_key: encrypted }],
+      link_keys: []
+    }
+
+    const { store: loginStore } = await import('../../services/auth/login')
+    const { store: cryptoStore } = await import('../../services/crypto')
+    const login = loginStore()
+    const crypto = cryptoStore()
+
+    await login.withCredentials(crypto, { email: 'legacy@test.com', password: PASSWORD })
+
+    expect(posts.find((p) => p.path === '/api/auth/migration/rewrap')).toBeUndefined()
+    expect(posts.find((p) => p.path === '/api/auth/migration/complete')).toBeUndefined()
+    expect(vi.mocked(notify)).toHaveBeenCalled()
+    expect(crypto.keypair.input).toBe(rsaKp.input)
+    expect(crypto.keypair.keyType).not.toBe('curve25519')
+    expect(crypto.keypair.wrappingPrivate).toBeUndefined()
+  })
+
+  it('UNIT: a link key that decrypts to wrong-length hex aborts the ceremony and keeps the RSA key', async () => {
+    // 16 bytes is even hex after rsaWrap, so decrypt succeeds. It is not a
+    // shipped key length (32, 44, or 64).
+    const short = new Uint8Array(16).fill(0x3c)
+    const encrypted = await rsaWrap(short)
+    expect(await cryptfns.rsa.decryptMessage(rsaKp.input as string, encrypted)).toBe(
+      cryptfns.uint8.toHex(short)
+    )
+
+    migrationKeys = {
+      keys: [{ file_id: 'f0', encrypted_key: await rsaWrap(keyBytes(41)) }],
+      link_keys: [
+        {
+          link_id: 'l0',
+          encrypted_link_key: encrypted,
+          file_id: '66666666-6666-6666-6666-666666666666'
+        }
+      ]
+    }
+
+    const { store: loginStore } = await import('../../services/auth/login')
+    const { store: cryptoStore } = await import('../../services/crypto')
+    const login = loginStore()
+    const crypto = cryptoStore()
+
+    await login.withCredentials(crypto, { email: 'legacy@test.com', password: PASSWORD })
+
+    expect(posts.find((p) => p.path === '/api/auth/migration/rewrap')).toBeUndefined()
+    expect(posts.find((p) => p.path === '/api/auth/migration/complete')).toBeUndefined()
+    expect(vi.mocked(notify)).toHaveBeenCalled()
+    expect(crypto.keypair.input).toBe(rsaKp.input)
+    expect(crypto.keypair.keyType).not.toBe('curve25519')
+    expect(crypto.keypair.wrappingPrivate).toBeUndefined()
+  })
+
   it('UNIT: with remember-me, re-stores the persisted material as the migrated curve bundle', async () => {
     migrationKeys = {
       keys: [{ file_id: 'f0', encrypted_key: await rsaWrap(keyBytes(71)) }],
@@ -384,5 +443,38 @@ describe('legacy -> curve25519 migration ceremony', () => {
     const staged = rewraps.flatMap((p) => (p.body as { keys: { file_id: string }[] }).keys)
     expect(staged.map((k) => k.file_id)).toEqual(keys.map((k) => k.file_id))
     expect(posts.find((p) => p.path === '/api/auth/migration/complete')).toBeDefined()
+  })
+})
+
+describe('parseRsaUnwrappedKeyHex', () => {
+  it('UNIT: accepts 32, 44 and 64 byte hex in upper and lower case', async () => {
+    const { parseRsaUnwrappedKeyHex } = await import('../../services/auth/login')
+
+    for (const byteLen of [32, 44, 64]) {
+      const bytes = new Uint8Array(byteLen)
+      for (let i = 0; i < byteLen; i++) bytes[i] = (i * 17 + 3) & 0xff
+      const lower = cryptfns.uint8.toHex(bytes)
+      const upper = lower.toUpperCase()
+
+      expect(lower).not.toBe(upper)
+      expect(parseRsaUnwrappedKeyHex(lower)).toEqual(bytes)
+      expect(parseRsaUnwrappedKeyHex(upper)).toEqual(bytes)
+    }
+  })
+
+  it('UNIT: rejects empty, odd length, non-hex, and a wrong-length hex', async () => {
+    const { parseRsaUnwrappedKeyHex } = await import('../../services/auth/login')
+    const bad = [
+      '',
+      'abc',
+      'not-a-key',
+      'zz'.repeat(32),
+      'ab'.repeat(16)
+    ]
+
+    for (const plaintext of bad) {
+      expect(() => parseRsaUnwrappedKeyHex(plaintext)).toThrow(/migration aborted/)
+      expect(() => parseRsaUnwrappedKeyHex(plaintext)).toThrow(/old RSA key is kept/)
+    }
   })
 })
