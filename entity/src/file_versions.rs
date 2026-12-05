@@ -31,6 +31,11 @@ pub struct Model {
     /// families are deprecated; clients only compute sha256.
     pub sha256: Option<String>,
     pub created_at: i64,
+    /// Shared-blob pin. NULL means `version` above is still this file's
+    /// own directory name, which is every row today. `GET .../versions`
+    /// serializes this model, so the field stays off the wire.
+    #[serde(default, skip_serializing)]
+    pub blob_pin_id: Option<Uuid>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -51,6 +56,14 @@ pub enum Relation {
         on_delete = "SetNull"
     )]
     Users,
+    #[sea_orm(
+        belongs_to = "super::blob_pins::Entity",
+        from = "Column::BlobPinId",
+        to = "super::blob_pins::Column::Id",
+        on_update = "NoAction",
+        on_delete = "Restrict"
+    )]
+    BlobPin,
 }
 
 impl Related<super::files::Entity> for Entity {
@@ -62,6 +75,12 @@ impl Related<super::files::Entity> for Entity {
 impl Related<super::users::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Users.def()
+    }
+}
+
+impl Related<super::blob_pins::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::BlobPin.def()
     }
 }
 

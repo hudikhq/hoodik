@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import useClipboard from 'vue-clipboard3'
 import {
   mdiTrashCan,
   mdiOpenInNew,
@@ -29,6 +30,7 @@ import type {
 } from 'types'
 
 const router = useRouter()
+const { toClipboard } = useClipboard()
 
 const props = defineProps<{
   /**
@@ -56,6 +58,7 @@ const loadingExpire = ref(false)
 const loadedLink = ref<AppLink | undefined>()
 const editExpire = ref(false)
 const expiresAt = ref<Date | undefined>()
+const showSeparateKey = ref(false)
 
 const file = computed((): AppFile | undefined => {
   if (props.source && (props.source as AppFile)?.mime) {
@@ -88,10 +91,10 @@ const isExpired = computed(() => {
   return link.value?.expires_at != null && link.value.expires_at < now
 })
 
+const linkKeyHex = computed(() => link.value?.link_key_hex || '')
+
 const linkUrl = computed(() => {
-  if (!link.value) return null
-  const linkKeyHex = link.value.link_key_hex
-  if (!linkKeyHex) return null
+  if (!link.value || !linkKeyHex.value) return null
   // Defensive against test mounts without a router plugin — the
   // production app always mounts under one, but vitest harnesses
   // sometimes don't and `useRouter()` returns undefined there.
@@ -99,10 +102,33 @@ const linkUrl = computed(() => {
   const route = router.resolve({
     name: 'links-view',
     params: { link_id: link.value.id },
-    hash: `#${linkKeyHex}`
+    hash: `#${linkKeyHex.value}`
   })
   return new URL(route.href, window.location.origin).href
 })
+
+/** Same public URL with the fragment removed. The fragment is the file key. */
+const linkUrlWithoutKey = computed(() => {
+  if (!linkUrl.value) return null
+  const hashAt = linkUrl.value.indexOf('#')
+  return hashAt === -1 ? linkUrl.value : linkUrl.value.slice(0, hashAt)
+})
+
+const copyWithKey = () => {
+  if (!linkUrl.value) return
+  void toClipboard(linkUrl.value)
+}
+
+/**
+ * Copies the URL without the fragment and reveals the key in this panel.
+ * The key stays in the browser: nothing here sends it to the server.
+ * The recipient page asks for it when the fragment is missing.
+ */
+const copyWithoutKey = () => {
+  if (!linkUrlWithoutKey.value) return
+  showSeparateKey.value = true
+  void toClipboard(linkUrlWithoutKey.value)
+}
 
 /**
  * On the load, try to get the link
@@ -178,6 +204,13 @@ watch(
     expiresAt.value = v.expires_at ? localDateFromUtcString(v.expires_at) : undefined
   }
 )
+
+watch(
+  () => link.value?.id,
+  () => {
+    showSeparateKey.value = false
+  }
+)
 </script>
 
 <template>
@@ -196,6 +229,32 @@ watch(
           :label="$t('links.panel.publicUrl')"
           v-model="linkUrl"
           :allow-copy="true"
+        />
+        <div class="flex flex-wrap items-center gap-2">
+          <BaseButton
+            :label="$t('links.panel.copyWithKey')"
+            color="dark"
+            small
+            data-testid="sharing-link-copy-with-key"
+            @click.prevent="copyWithKey"
+          />
+          <BaseButton
+            :label="$t('links.panel.copyWithoutKey')"
+            color="dark"
+            small
+            data-testid="sharing-link-copy-without-key"
+            @click.prevent="copyWithoutKey"
+          />
+        </div>
+        <AppField
+          v-if="showSeparateKey"
+          name="link-key"
+          :label="$t('links.panel.linkKey')"
+          :model-value="linkKeyHex"
+          :allow-copy="true"
+          :help="$t('links.panel.linkKeyHelp')"
+          readonly
+          data-testid="sharing-link-key"
         />
         <div class="flex flex-wrap items-center gap-2">
           <BaseButton

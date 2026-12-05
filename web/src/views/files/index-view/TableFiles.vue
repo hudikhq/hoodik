@@ -330,8 +330,11 @@ onUnmounted(() => {
 
 const borderClass = 'sm:border-l sm:border-paper-300 sm:dark:border-brownish-950'
 
+// mr-4 only below sm: the checkbox sits further from the icon and name
+// so a tap on the row is less likely to land on the checkbox. sm:mr-0
+// restores the desktop columns.
 const sizes = {
-  checkbox: 'pl-2 pt-3 w-10 shrink-0',
+  checkbox: 'pl-2 pt-3 w-10 shrink-0 mr-4 sm:mr-0',
   name: 'flex-1 p-2 pt-3 min-w-0 flex',
   size: 'hidden p-2 pt-3 md:block w-28 shrink-0',
   type: 'hidden p-2 pt-3 xl:block w-24 shrink-0',

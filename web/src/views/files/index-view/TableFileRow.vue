@@ -23,6 +23,7 @@ import { isPreviewable, isMarkdownFile } from '!/preview'
 import { SHARED_WITH_ME_DIR_ID } from '!/storage'
 import { store as uploadStore } from '!/storage/upload'
 import { prettyMime } from '@/utils/mime'
+import { isBelowSm, useLongPress } from '@/composables/useLongPress'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -181,6 +182,24 @@ const sizes = computed(() => {
   }
 })
 
+const { onPointerDown: startLongPress, onClickCapture } = useLongPress(() => {
+  emits('actions', props.file)
+})
+
+const onRowPointerDown = (event: PointerEvent) => {
+  // Long press opens the same actions modal as the three-dot button,
+  // which only exists below sm. The synthetic root has no actions.
+  if (!isBelowSm() || isSyntheticRoot.value) return
+  startLongPress(event)
+}
+
+const onContextMenu = (event: Event) => {
+  if (!isBelowSm()) return
+  event.preventDefault()
+  if (isSyntheticRoot.value) return
+  emits('actions', props.file)
+}
+
 /**
  * The browser already knows what a double click is, and it knows it at the
  * speed the reader configured. This used to be a hand-rolled 250ms counter,
@@ -193,6 +212,11 @@ const click = (event: MouseEvent) => {
   }
   if (event.ctrlKey || event.metaKey) {
     toggleOne()
+    return
+  }
+  // A tap on a folder opens it. Files stay on the select-on-tap path.
+  if (isBelowSm() && isDir.value) {
+    doubleClick()
     return
   }
   singleClick()
@@ -288,6 +312,9 @@ const drop = (e: DragEvent) => {
     @dragend="dragend"
     @dragover="dragover"
     @drop="drop"
+    @pointerdown="onRowPointerDown"
+    @click.capture="onClickCapture"
+    @contextmenu="onContextMenu"
     :data-testid="`file-row-${file.name}`"
     class="w-full flex file-row-separator"
     :class="{
