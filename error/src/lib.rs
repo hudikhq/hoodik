@@ -455,3 +455,6 @@ impl ResponseError for Error {
             .json(payload)
     }
 }
+
+#[cfg(test)]
+mod validation_envelope;

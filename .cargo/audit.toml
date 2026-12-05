@@ -15,4 +15,9 @@ ignore = [
   # rustflag is +simd128 for wasm). Revisit when moving to dalek 5.x (>= 5.1.0)
   # or if the toolchain or build flags change.
   "RUSTSEC-2026-0620",
+
+  # rsa 0.9.10 is in Cargo.lock only as sqlx-mysql 0.8.6's unused optional
+  # dependency. `cargo tree -i rsa@0.9.10` is empty; the built graph uses only
+  # rsa 0.10.0. The ignore comes out when sqlx drops that optional dep.
+  "RUSTSEC-2023-0071",
 ]
