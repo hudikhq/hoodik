@@ -239,9 +239,15 @@ jobs:
       - name: Install yarn and dependencies
         run: corepack enable && yarn install --frozen-lockfile
       - name: Install Playwright browsers
-        run: cd web && npx playwright install --with-deps chromium
+        run: cd web && npx playwright install --with-deps chromium firefox
       - name: E2E tests against S3 with direct transfer
         run: just e2e-direct
+      # Firefox only accepts fragmented MP4 in its MSE player, and the
+      # preview bugs that came from that never showed up in Chromium. Run
+      # the direct-transfer and video specs in Firefox too, still against
+      # the bucket, so the managed-instance path is covered in both engines.
+      - name: E2E direct transfer and video preview in Firefox
+        run: just e2e-direct e2e/direct-transfer.spec.ts e2e/video-preview.spec.ts --browser=firefox
       - name: Upload Playwright report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
