@@ -1,0 +1,16 @@
+[package]
+name = "validr"
+version = "0.4.0"
+edition = "2021"
+rust-version = "1.91"
+authors = ["Tibor Hudik <hello@hudik.eu>"]
+license-file = "../LICENSE.md"
+description = "Request validation Hoodik uses. Same calls as the validr 0.3.1 subset the app depends on."
+
+[dependencies]
+serde = { workspace = true }
+idna = "=1.1.0"
+regex = "=1.12.3"
+
+[dev-dependencies]
+serde_json = { workspace = true }

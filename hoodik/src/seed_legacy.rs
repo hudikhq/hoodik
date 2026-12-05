@@ -137,6 +137,7 @@ async fn main() {
         members_list_signature: ActiveValue::NotSet,
         members_list_signed_at: ActiveValue::NotSet,
         members_list_signed_by_user_id: ActiveValue::NotSet,
+        blob_pin_id: ActiveValue::NotSet,
     })
     .exec_without_returning(&db)
     .await

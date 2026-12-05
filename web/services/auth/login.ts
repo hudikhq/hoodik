@@ -62,6 +62,40 @@ interface MigrationKeysResponse {
  */
 const MIGRATION_REWRAP_BATCH_SIZE = 500
 
+/**
+ * Byte lengths of keys Hoodik has shipped: 32 (ascon128a, aegis128l),
+ * 44 (chacha20poly1305), 64 (aegis256). Link keys are ascon128a, so 32,
+ * and they use this same set.
+ */
+const SHIPPED_UNWRAPPED_KEY_BYTE_LENGTHS = new Set([32, 44, 64])
+
+/**
+ * Parse a PKCS#1 v1.5 decrypt of a file or link key into bytes.
+ *
+ * rsa 0.10 can return a synthetic plaintext instead of an error (implicit
+ * rejection). The plaintext must be even-length hex in [0-9a-fA-F] and must
+ * decode to a shipped key length. The hex check runs before fromHex. The
+ * caller wraps the returned bytes. Anything else throws: migration is aborted
+ * and the old RSA key is kept.
+ */
+export function parseRsaUnwrappedKeyHex(plaintext: string): Uint8Array {
+  const evenHex = /^[0-9a-fA-F]+$/.test(plaintext) && plaintext.length % 2 === 0
+  if (!evenHex) {
+    throw new Error(
+      'migration aborted: RSA-unwrapped key is not even-length hex; the old RSA key is kept'
+    )
+  }
+
+  const bytes = cryptfns.uint8.fromHex(plaintext)
+  if (!SHIPPED_UNWRAPPED_KEY_BYTE_LENGTHS.has(bytes.length)) {
+    throw new Error(
+      'migration aborted: RSA-unwrapped key length is not a shipped key size; the old RSA key is kept'
+    )
+  }
+
+  return bytes
+}
+
 interface OpaqueRegisterStartRequest {
   registration_request: string
 }
@@ -646,9 +680,13 @@ export const store = defineStore('login', () => {
     const rewrapped: MigrationKey[] = []
     let selfCheckSample: { blob: string; fileKey: Uint8Array } | null = null
 
+    // rsa 0.10 PKCS#1 v1.5 decrypt can return a synthetic plaintext instead of
+    // an error (implicit rejection). A UTF-8 stand-in must never be rewrapped.
+    // A failed check throws here, before any migration/rewrap or
+    // migration/complete post, and the in-memory key stays the old RSA key.
     for (const k of rawKeys) {
       const fileKeyHex = await cryptfns.rsa.decryptMessage(oldRsaPrivPem, k.encrypted_key)
-      const fileKeyBytes = cryptfns.uint8.fromHex(fileKeyHex)
+      const fileKeyBytes = parseRsaUnwrappedKeyHex(fileKeyHex)
       const newWrapped = await wrapping.wrap(fileKeyBytes, newXPub)
       rewrapped.push({ file_id: k.file_id, encrypted_key: newWrapped })
       if (!selfCheckSample) {
@@ -666,7 +704,7 @@ export const store = defineStore('login', () => {
 
     for (const lk of rawLinkKeys) {
       const linkKeyHex = await cryptfns.rsa.decryptMessage(oldRsaPrivPem, lk.encrypted_link_key)
-      const linkKeyBytes = cryptfns.uint8.fromHex(linkKeyHex)
+      const linkKeyBytes = parseRsaUnwrappedKeyHex(linkKeyHex)
       const newWrapped = await wrapping.wrap(linkKeyBytes, newXPub)
       // Re-sign the link's file_id under the new identity. The stored signature
       // was the owner's old RSA-PSS one; once the account is Ed25519 the server
