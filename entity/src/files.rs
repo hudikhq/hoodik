@@ -62,6 +62,11 @@ pub struct Model {
     /// User who produced `members_list_signature`. FK to `users.id`,
     /// SET NULL on actor deletion so the audit trail survives.
     pub members_list_signed_by_user_id: Option<Uuid>,
+    /// Shared-blob pin. NULL means this file's bytes live at its own id,
+    /// which is every row today. Not part of any file JSON: `AppFile` is
+    /// the response type, and this model is skipped if it is serialized.
+    #[serde(default, skip_serializing)]
+    pub blob_pin_id: Option<Uuid>,
 }
 
 impl IntoFilename for Model {
@@ -94,6 +99,14 @@ pub enum Relation {
     Links,
     #[sea_orm(has_many = "super::file_versions::Entity")]
     FileVersions,
+    #[sea_orm(
+        belongs_to = "super::blob_pins::Entity",
+        from = "Column::BlobPinId",
+        to = "super::blob_pins::Column::Id",
+        on_update = "NoAction",
+        on_delete = "Restrict"
+    )]
+    BlobPin,
 }
 
 pub struct ChildFilesLink;
@@ -129,6 +142,12 @@ impl Related<super::file_tokens::Entity> for Entity {
 impl Related<super::file_versions::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::FileVersions.def()
+    }
+}
+
+impl Related<super::blob_pins::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::BlobPin.def()
     }
 }
 
