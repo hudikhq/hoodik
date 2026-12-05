@@ -18,6 +18,7 @@ members = [
   "storage",
   "transfer",
   "util",
+  "validation",
 ]
 
 [workspace.dependencies]
@@ -59,8 +60,8 @@ env_logger = "^0.10"
 # Date/time
 chrono = { version = "0.4.23", features = ["serde"] }
 
-# Validation
-validr = "^0.3"
+# Validation. In-tree replacement for the unmaintained crates.io validr 0.3.1.
+validr = { path = "validation" }
 
 # Database
 sea-orm = { version = "^1.1", features = ["sqlx-postgres", "sqlx-sqlite", "runtime-actix-rustls", "macros"] }
