@@ -17,38 +17,18 @@ async fn test_file_stats() {
     entity::mock::create_file(&context.db, &user, "one", "dir", None).await; // 0b
 
     let stats = repository.files().stats().await.unwrap();
-
-    assert_eq!(stats.len(), 2);
-
-    for stat in stats {
-        match stat.mime.as_str() {
-            "application/json" => {
-                assert_eq!(stat.count, 2);
-                assert_eq!(stat.size, 200);
-            }
-            "image/png" => {
-                assert_eq!(stat.count, 2);
-                assert_eq!(stat.size, 200);
-            }
-            _ => unreachable!(),
-        }
-    }
+    assert_eq!(stats.len(), 1);
+    assert_eq!(stats[0].mime, "all");
+    assert_eq!(stats[0].count, 4);
+    assert_eq!(stats[0].size, 400);
 
     let stats = repository.files().stats_for(user.id).await.unwrap();
+    assert_eq!(stats.len(), 1);
+    assert_eq!(stats[0].mime, "all");
+    assert_eq!(stats[0].count, 4);
+    assert_eq!(stats[0].size, 400);
 
-    assert_eq!(stats.len(), 2);
-
-    for stat in stats {
-        match stat.mime.as_str() {
-            "application/json" => {
-                assert_eq!(stat.count, 2);
-                assert_eq!(stat.size, 200);
-            }
-            "image/png" => {
-                assert_eq!(stat.count, 2);
-                assert_eq!(stat.size, 200);
-            }
-            _ => unreachable!(),
-        }
-    }
+    let empty = entity::mock::create_user(&context.db, "empty@test.com", None).await;
+    let stats = repository.files().stats_for(empty.id).await.unwrap();
+    assert!(stats.is_empty());
 }

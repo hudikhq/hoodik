@@ -101,15 +101,20 @@ async fn test_stats_breakdown_only_includes_own_files() {
     assert_eq!(alice_stats["used_space"].as_i64().unwrap(), 1024);
     let alice_breakdown = alice_stats["stats"].as_array().unwrap();
     assert_eq!(alice_breakdown.len(), 1);
+    assert_eq!(alice_breakdown[0]["mime"], "all");
     assert_eq!(alice_breakdown[0]["count"].as_i64().unwrap(), 1);
     assert_eq!(alice_breakdown[0]["size"].as_i64().unwrap(), 1024);
+    assert_eq!(alice_stats["total_size"].as_i64().unwrap(), 1024);
+    assert_eq!(alice_stats["total_files"].as_i64().unwrap(), 1);
 
     let bob_stats = stats_response!(app, bob);
     assert!(bob_stats["stats"].as_array().unwrap().is_empty());
+    assert_eq!(bob_stats["total_size"].as_i64().unwrap(), 0);
+    assert_eq!(bob_stats["total_files"].as_i64().unwrap(), 0);
 }
 
 #[actix_web::test]
-async fn test_stats_breakdown_groups_by_mime_and_sums_to_used_space() {
+async fn test_stats_totals_collapse_mime_types_and_sum_to_used_space() {
     let context = context::Context::mock_sqlite().await;
     let app = test::init_service(server::app(context.clone())).await;
 
@@ -129,27 +134,20 @@ async fn test_stats_breakdown_groups_by_mime_and_sums_to_used_space() {
 
     let alice_stats = stats_response!(app, alice);
     assert_eq!(alice_stats["used_space"].as_i64().unwrap(), 1024 * 2 + 4096);
+    assert_eq!(alice_stats["total_size"].as_i64().unwrap(), 1024 * 2 + 4096);
+    assert_eq!(alice_stats["total_files"].as_i64().unwrap(), 3);
 
-    let mut breakdown: Vec<(String, i64, i64)> = alice_stats["stats"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|s| {
-            (
-                s["mime"].as_str().unwrap().to_string(),
-                s["count"].as_i64().unwrap(),
-                s["size"].as_i64().unwrap(),
-            )
-        })
-        .collect();
-    breakdown.sort();
-    assert_eq!(
-        breakdown,
-        vec![
-            ("image/png".to_string(), 1, 4096),
-            ("text/plain".to_string(), 2, 2048),
-        ]
-    );
+    let stats = alice_stats["stats"].as_array().unwrap();
+    assert_eq!(stats.len(), 1);
+    assert_eq!(stats[0]["mime"], "all");
+    assert_eq!(stats[0]["count"].as_i64().unwrap(), 3);
+    assert_eq!(stats[0]["size"].as_i64().unwrap(), 1024 * 2 + 4096);
+    let summed_size: i64 = stats.iter().map(|s| s["size"].as_i64().unwrap()).sum();
+    let summed_files: i64 = stats.iter().map(|s| s["count"].as_i64().unwrap()).sum();
+    assert_eq!(summed_size, alice_stats["total_size"].as_i64().unwrap());
+    assert_eq!(summed_files, alice_stats["total_files"].as_i64().unwrap());
+    assert!(!alice_stats.to_string().contains("image/png"));
+    assert!(!alice_stats.to_string().contains("text/plain"));
 }
 
 #[actix_web::test]

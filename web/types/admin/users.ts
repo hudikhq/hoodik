@@ -24,6 +24,10 @@ export interface User {
 export interface Response {
   user: User
   stats: Stats[]
+  /** Present on current servers. Older servers omit it; sum `stats[]` instead. */
+  total_size?: number
+  /** Present on current servers. Older servers omit it; sum `stats[]` instead. */
+  total_files?: number
 }
 
 export interface Search extends Query {

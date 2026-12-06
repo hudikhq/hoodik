@@ -1,8 +1,9 @@
 import Api from '!/api'
+import { withUsageTotals } from '!/usage-totals'
 import type { Response } from 'types/admin/files'
 
 /**
- * Get general stats of file system, available storage and file types
+ * Instance storage totals and available space. Per-type rows are ignored.
  */
 export async function stats(): Promise<Response> {
   const response = await Api.get<Response>(`/api/admin/files`)
@@ -11,5 +12,5 @@ export async function stats(): Promise<Response> {
     throw new Error('Failed to get file stats')
   }
 
-  return response.body
+  return withUsageTotals(response.body)
 }

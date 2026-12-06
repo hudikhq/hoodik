@@ -1,5 +1,6 @@
 import Api from '../api'
 import * as cryptfns from '../cryptfns'
+import { withUsageTotals } from '../usage-totals'
 
 import type {
   AppFile,
@@ -316,15 +317,14 @@ export async function thumbnail(fileId: string): Promise<string | undefined> {
 }
 
 /**
- * Get users storage stats
+ * Storage totals for the signed-in user. Per-type rows are ignored.
  */
 export async function stats(): Promise<StorageStatsResponse> {
   const response = await Api.post<undefined, StorageStatsResponse>(`/api/storage/stats`)
 
-  return response.body || { stats: [], used_space: 0, quota: undefined }
+  return withUsageTotals(response.body || { stats: [], used_space: 0, quota: undefined })
 }
 
-/**
 /**
  * Indexing sends `"{tag}:{weight}"`; the search route wants bare tags, since
  * the weight that ranks a hit is the stored one, not the query's.

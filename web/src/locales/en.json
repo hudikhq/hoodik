@@ -126,7 +126,6 @@
       "updatedTitle": "Sharing notifications updated"
     },
     "storage": {
-      "byFileType": "By File Type",
       "title": "Storage Usage",
       "unlimited": "unlimited"
     },
@@ -242,7 +241,6 @@
       "removeRole": "Remove role",
       "saveQuota": "Save quota",
       "storage": "Storage",
-      "storageBreakdown": "Storage Breakdown",
       "storageQuota": "Storage Quota",
       "tfaEnabled": "Enabled",
       "tfaNotEnabled": "Not enabled",
@@ -598,15 +596,9 @@
     },
     "sharedWithMe": "Shared with me",
     "stats": {
-      "audio": "Audio",
-      "files": "Files",
-      "fonts": "Fonts",
-      "images": "Images",
-      "ofMax": "{percent} of {max}",
-      "text": "Text",
+      "totalFiles": "Total files",
       "unlimited": "unlimited",
-      "usedOf": "Used {used} of {available}",
-      "videos": "Videos"
+      "usedOf": "Used {used} of {available}"
     },
     "transfers": {
       "active": "Active",
