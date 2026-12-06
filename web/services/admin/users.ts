@@ -1,4 +1,5 @@
 import Api from '!/api'
+import { withUsageTotals } from '!/usage-totals'
 import type { Paginated } from 'types'
 import type { Response, Search, Update, User } from 'types/admin/users'
 
@@ -12,7 +13,7 @@ export async function update(id: string, update: Update): Promise<Response> {
     throw new Error('Failed to update user')
   }
 
-  return response.body
+  return withUsageTotals(response.body)
 }
 
 /**
@@ -25,7 +26,7 @@ export async function get(id: string): Promise<Response> {
     throw new Error('Failed to get user')
   }
 
-  return response.body
+  return withUsageTotals(response.body)
 }
 
 /**

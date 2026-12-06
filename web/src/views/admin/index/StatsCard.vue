@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { stats } from '!/admin/files'
+import { totalFilesOf, totalSizeOf } from '!/usage-totals'
 import { computed, onMounted, ref } from 'vue'
 import CardBox from '@/components/ui/CardBox.vue'
 import CardBoxComponentHeader from '@/components/ui/CardBoxComponentHeader.vue'
 import { formatSize } from '!/index'
-import StatsTable from '@/components/files/stats/StatsTable.vue'
 import type { Response } from 'types/admin/files'
 import { mdiRefresh } from '@mdi/js'
 
@@ -14,7 +14,8 @@ const props = defineProps<{
 
 const data = ref<Response>()
 
-const usedBytes = computed(() => data.value?.stats.reduce((acc, item) => acc + item.size, 0) ?? 0)
+const usedBytes = computed(() => totalSizeOf(data.value))
+const totalFiles = computed(() => totalFilesOf(data.value))
 const totalBytes = computed(() => data.value?.available_space ?? 0)
 
 const usedSpace = computed(() => formatSize(usedBytes.value))
@@ -59,9 +60,9 @@ onMounted(refresh)
           <p class="text-xs text-brownish-400 dark:text-brownish-50 mt-1.5">{{ $t('admin.stats.capacityUsed', { percent: usagePercent }) }}</p>
         </div>
 
-        <!-- Breakdown by type -->
-        <div class="px-4 py-3" v-if="data">
-          <StatsTable :data="data.stats" :max="data.available_space" />
+        <div v-if="data" class="px-4 py-3 flex items-center justify-between">
+          <span class="text-xs text-brownish-400 dark:text-brownish-50">{{ $t('files.stats.totalFiles') }}</span>
+          <span class="text-sm font-medium" data-testid="admin-total-files">{{ totalFiles }}</span>
         </div>
       </div>
     </CardBox>

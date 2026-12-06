@@ -3,8 +3,8 @@ import SectionMain from '@/components/ui/SectionMain.vue'
 import CardBox from '@/components/ui/CardBox.vue'
 import CardBoxComponentHeader from '@/components/ui/CardBoxComponentHeader.vue'
 import LayoutAdminWithLoader from '@/layouts/LayoutAdminWithLoader.vue'
-import StatsTable from '@/components/files/stats/StatsTable.vue'
 import type { Response, User } from 'types/admin/users'
+import { totalFilesOf, totalSizeOf } from '!/usage-totals'
 import { users } from '!/admin'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -56,6 +56,9 @@ const quota = computed(() => {
   if (!user.value?.quota && typeof user.value?.quota !== 'number') return null
   return formatSize(user.value.quota)
 })
+
+const usedSpace = computed(() => formatSize(totalSizeOf(data.value)))
+const totalFiles = computed(() => totalFilesOf(data.value))
 
 const createdAt = computed(() => {
   if (!user.value) return null
@@ -235,10 +238,12 @@ watch(
               </div>
             </div>
 
-            <!-- Storage breakdown -->
-            <div class="px-4 py-3">
-              <p class="text-xs font-medium text-brownish-400 dark:text-brownish-50 mb-3">{{ $t('admin.user.storageBreakdown') }}</p>
-              <StatsTable :data="data.stats" />
+            <div class="px-4 py-4 space-y-3">
+              <p class="text-sm font-medium">{{ $t('admin.stats.used', { size: usedSpace }) }}</p>
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-medium text-brownish-400 dark:text-brownish-50">{{ $t('files.stats.totalFiles') }}</p>
+                <p class="text-sm font-medium" data-testid="user-total-files">{{ totalFiles }}</p>
+              </div>
             </div>
           </div>
         </CardBox>

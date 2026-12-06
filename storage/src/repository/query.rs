@@ -7,7 +7,7 @@ use entity::{
 };
 use error::AppResult;
 
-use crate::data::{app_file::AppFile, stats::Stats};
+use crate::data::{app_file::AppFile, stats::Usage};
 
 use super::Repository;
 
@@ -68,28 +68,51 @@ where
             .unwrap_or(0))
     }
 
-    /// Per-mime breakdown of the files the user owns, folders (`dir`) included,
-    /// so the sum of every group's size equals [Self::used_space].
-    pub(crate) async fn stats(&self) -> AppResult<Vec<Stats>> {
-        let stats = user_files::Entity::find()
+    /// One aggregate of the files this user owns.
+    ///
+    /// `used_space` sums every owned row, folders included, which is what
+    /// quota checks compare against. `total_size` and `total_files` count
+    /// non-folder files only. The mime column is not selected and rows are
+    /// not grouped by it.
+    pub(crate) async fn stats(&self) -> AppResult<Usage> {
+        let row = user_files::Entity::find()
             .select_only()
             .filter(user_files::Column::UserId.eq(self.user_id))
             .filter(user_files::Column::IsOwner.eq(true))
             .join(JoinType::InnerJoin, user_files::Relation::Files.def())
-            .column_as(files::Column::Mime, "mime")
             .column_as(
                 Expr::expr(Func::coalesce([
                     files::Column::Size.sum(),
                     Expr::val(0).into(),
                 ])),
-                "size",
+                "used_space",
             )
-            .column_as(files::Column::Id.count(), "count")
-            .group_by(files::Column::Mime)
-            .into_model::<Stats>()
-            .all(self.repository.connection())
+            .column_as(
+                Expr::expr(Func::coalesce([
+                    Func::sum(
+                        Expr::case(
+                            files::Column::Mime.ne("dir"),
+                            Expr::col((files::Entity, files::Column::Size)),
+                        )
+                        .finally(0i64),
+                    )
+                    .into(),
+                    Expr::val(0).into(),
+                ])),
+                "total_size",
+            )
+            .column_as(
+                Expr::expr(Func::coalesce([
+                    Func::sum(Expr::case(files::Column::Mime.ne("dir"), Expr::val(1)).finally(0))
+                        .into(),
+                    Expr::val(0).into(),
+                ])),
+                "total_files",
+            )
+            .into_model::<Usage>()
+            .one(self.repository.connection())
             .await?;
 
-        Ok(stats)
+        Ok(row.unwrap_or_default())
     }
 }

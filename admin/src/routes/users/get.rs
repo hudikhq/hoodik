@@ -29,6 +29,12 @@ pub(crate) async fn get(
         .files()
         .stats_for(user.id)
         .await?;
+    let (total_size, total_files) = crate::data::files::stats::totals(&stats);
 
-    Ok(HttpResponse::Ok().json(Response { user, stats }))
+    Ok(HttpResponse::Ok().json(Response {
+        user,
+        stats,
+        total_size,
+        total_files,
+    }))
 }

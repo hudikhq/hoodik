@@ -86,6 +86,10 @@ export interface Stats {
 
 export interface StorageStatsResponse {
   stats: Stats[]
+  /** Present on current servers. Older servers omit it; sum `stats[]` instead. */
+  total_size?: number
+  /** Present on current servers. Older servers omit it; sum `stats[]` instead. */
+  total_files?: number
   used_space: number
   quota?: number
 }

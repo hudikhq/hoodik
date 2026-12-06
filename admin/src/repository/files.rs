@@ -1,9 +1,9 @@
-use crate::data::files::stats::Stats;
+use crate::data::files::stats::{aggregate_rows, Aggregate, Stats};
 
 use super::Repository;
 use entity::{
-    files, user_files, ColumnTrait, ConnectionTrait, EntityTrait, Expr, IntoCondition, JoinType,
-    QueryFilter, QuerySelect, RelationTrait, Uuid,
+    files, user_files, ColumnTrait, ConnectionTrait, EntityTrait, Expr, Func, IntoCondition,
+    JoinType, QueryFilter, QuerySelect, RelationTrait, Uuid,
 };
 use error::AppResult;
 use fs::prelude::*;
@@ -20,25 +20,25 @@ where
         Self { repository }
     }
 
-    /// Get global file stats
+    /// Totals for every non-folder file on the instance.
+    /// The mime column is not selected and rows are not grouped by it.
     pub(crate) async fn stats(&self) -> AppResult<Vec<Stats>> {
-        let stats = files::Entity::find()
+        let row = files::Entity::find()
             .select_only()
             .filter(files::Column::Mime.ne("dir"))
-            .column_as(files::Column::Mime, "mime")
-            .column_as(files::Column::Size.sum(), "size")
-            .column_as(files::Column::Id.count(), "count")
-            .group_by(files::Column::Mime)
-            .into_model::<Stats>()
-            .all(self.repository.connection())
+            .column_as(coalesce_zero(files::Column::Size.sum()), "size")
+            .column_as(coalesce_zero(files::Column::Id.count()), "count")
+            .into_model::<Aggregate>()
+            .one(self.repository.connection())
             .await?;
 
-        Ok(stats)
+        Ok(aggregate_rows(row))
     }
 
-    /// Get file stats for a single user
+    /// Totals for non-folder files one user owns.
+    /// The mime column is not selected and rows are not grouped by it.
     pub(crate) async fn stats_for(&self, user_id: Uuid) -> AppResult<Vec<Stats>> {
-        let stats = user_files::Entity::find()
+        let row = user_files::Entity::find()
             .select_only()
             .filter(user_files::Column::UserId.eq(user_id))
             .filter(user_files::Column::IsOwner.eq(true))
@@ -52,15 +52,13 @@ where
                             .into_condition()
                     }),
             )
-            .column_as(files::Column::Mime, "mime")
-            .column_as(files::Column::Size.sum(), "size")
-            .column_as(files::Column::Id.count(), "count")
-            .group_by(files::Column::Mime)
-            .into_model::<Stats>()
-            .all(self.repository.connection())
+            .column_as(coalesce_zero(files::Column::Size.sum()), "size")
+            .column_as(coalesce_zero(files::Column::Id.count()), "count")
+            .into_model::<Aggregate>()
+            .one(self.repository.connection())
             .await?;
 
-        Ok(stats)
+        Ok(aggregate_rows(row))
     }
 
     /// Find all the files from a single user, this will make sure to
@@ -110,4 +108,8 @@ where
         let fs = Fs::new(&self.repository.context().config);
         fs.available_space().await
     }
+}
+
+fn coalesce_zero(expr: impl Into<entity::SimpleExpr>) -> entity::Expr {
+    Expr::expr(Func::coalesce([expr.into(), Expr::val(0).into()]))
 }
