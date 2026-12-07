@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { basic } from '@/styles'
 import { lightModeKey } from '@/config'
+import { safeLocalStorage } from './safe-storage'
 
 /**
  * The shell's chrome classes came from a two-variant theme picker inherited
@@ -26,9 +27,7 @@ export const store = defineStore('style', {
     setDarkMode(payload?: boolean) {
       this.darkMode = payload ?? !this.darkMode
 
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(lightModeKey, this.darkMode ? '0' : '1')
-      }
+      safeLocalStorage().setItem(lightModeKey, this.darkMode ? '0' : '1')
 
       if (typeof document !== 'undefined') {
         // Layouts scope their own `dark` class, but the root scrollbar can

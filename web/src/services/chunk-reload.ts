@@ -1,6 +1,7 @@
 import type { Router } from 'vue-router'
 import { notify } from '@kyvg/vue3-notification'
 import { i18n } from '@/i18n'
+import { safeSessionStorage } from '!/safe-storage'
 
 /** sessionStorage key holding the timestamp of the last automatic reload. */
 export const CHUNK_RELOAD_STORAGE_KEY = 'hoodik.chunk-reload-at'
@@ -148,6 +149,10 @@ function showStaleChunkNotice(): void {
 }
 
 function browserStorage(): ChunkReloadStorage | null {
+  // A memory fallback would not survive the reload it recorded, so the next
+  // page would reload again. A store that fails the probe is treated as missing.
+  if (!safeSessionStorage().persistent) return null
+
   try {
     const storage = window.sessionStorage
     storage.getItem(CHUNK_RELOAD_STORAGE_KEY)

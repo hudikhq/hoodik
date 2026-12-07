@@ -12,6 +12,7 @@ import BaseIcon from '@/components/ui/BaseIcon.vue'
 import type { AsideMenuItemType } from '@/menuAside'
 import { useRouter } from 'vue-router'
 import StatsLi from '../files/StatsLi.vue'
+import { safeSessionStorage } from '!/safe-storage'
 
 const props = defineProps<{
   menu: AsideMenuItemType[]
@@ -23,13 +24,14 @@ const router = useRouter()
 const { t } = useI18n()
 
 const EXPANDED_KEY = 'hoodik:sidebar:expandedKey'
-const expandedKey = ref<string | null>(sessionStorage.getItem(EXPANDED_KEY))
+const sidebarStorage = safeSessionStorage()
+const expandedKey = ref<string | null>(sidebarStorage.getItem(EXPANDED_KEY))
 
 const hasKeypair = computed(() => !!cryptoStore.keypair)
 
 watch(expandedKey, (v) => {
-  if (v) sessionStorage.setItem(EXPANDED_KEY, v)
-  else sessionStorage.removeItem(EXPANDED_KEY)
+  if (v) sidebarStorage.setItem(EXPANDED_KEY, v)
+  else sidebarStorage.removeItem(EXPANDED_KEY)
 })
 
 // Auto-expand the matching section based on current route
