@@ -266,3 +266,43 @@ async fn test_fork_refuses_a_legacy_name_hash() {
         .unwrap();
     assert!(orphan.is_none(), "a refused fork must write nothing");
 }
+
+/// A shared empty file can be saved to one's drive: the copy is one
+/// chunk, like any empty upload. A negative size is still refused and
+/// creates nothing.
+#[actix_web::test]
+async fn test_fork_of_an_empty_file() {
+    let context = context::Context::mock_sqlite().await;
+    let app = test::init_service(server::app(context.clone())).await;
+
+    register_user!(app, context, alice, "alice@example.com");
+    register_user!(app, context, bob, "bob@example.com");
+    let source = create_file!(app, alice, "fork-empty");
+    grant!(app, alice, bob, ShareRoleEnum::CoOwner, source.id);
+
+    let refused_id = Uuid::new_v4();
+    let body = fork_body(&bob, source.id, refused_id, -1, now_secs());
+    let resp = post_fork!(app, bob, source.id, body);
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let rows = user_files::Entity::find()
+        .filter(user_files::Column::FileId.eq(refused_id))
+        .all(&context.db)
+        .await
+        .unwrap();
+    assert!(rows.is_empty(), "a refused fork inserts nothing");
+
+    let new_file_id = Uuid::new_v4();
+    let body = fork_body(&bob, source.id, new_file_id, 0, now_secs());
+    let resp = post_fork!(app, bob, source.id, body);
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let copy = entity::files::Entity::find_by_id(new_file_id)
+        .one(&context.db)
+        .await
+        .unwrap()
+        .expect("the empty copy exists");
+    assert_eq!((copy.size, copy.chunks), (Some(0), Some(1)));
+    assert!(
+        copy.finished_upload_at.is_none(),
+        "finished once its chunk is uploaded, like any fork"
+    );
+}

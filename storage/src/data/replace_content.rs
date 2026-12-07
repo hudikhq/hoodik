@@ -60,10 +60,12 @@ impl Validation for ReplaceContent {
         vec![
             rule_required!(size),
             rule_required!(chunks),
+            // Emptying a file is allowed: the new version is one chunk holding
+            // the encryption of no data, so `chunks` stays at least 1.
             Rule::new("size", |obj: &ReplaceContent, error| {
                 if let Some(v) = obj.size {
-                    if v <= 0 {
-                        error.add("min:1")
+                    if v < 0 {
+                        error.add("min:0")
                     }
                 }
             }),
