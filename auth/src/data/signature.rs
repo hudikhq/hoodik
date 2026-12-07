@@ -13,6 +13,11 @@ pub struct Signature {
     pub timestamp: Option<i64>,
     /// Client-generated random nonce (lowercase hex) signed into the canonical.
     pub nonce: Option<String>,
+    /// TOTP code. Omitted by clients that predate the field. An empty string
+    /// is treated as absent. `#[serde(default)]` keeps a body that leaves the
+    /// key out valid, which is what every shipped app sends.
+    #[serde(default)]
+    pub token: Option<String>,
 }
 
 impl Validation for Signature {

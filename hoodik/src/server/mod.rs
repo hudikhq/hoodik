@@ -38,6 +38,17 @@ pub fn app(
         InitError = (),
     >,
 > {
+    // Non-web signature logins grow a TOTP check once the minimum app this
+    // server accepts can send the code. 2.6.4 is that app. 2.6.3+70 shipped
+    // without the prompt. Until minimum_client_version reaches 2.6.4, the
+    // check stays off and a shipped app that never sends a token keeps
+    // working. The bundled web is not gated by this number: it prompts on
+    // its own.
+    auth::install_signature_second_factor_policy(version_at_least(
+        MINIMUM_CLIENT_VERSION,
+        SIGNATURE_2FA_MIN_CLIENT_VERSION,
+    ));
+
     App::new()
         // Set the maximum payload size to 1.1x of a single file chunk
         // we are expecting to be uploaded
@@ -89,6 +100,47 @@ const MINIMUM_CLIENT_VERSION: &str = env!("HOODIK_MINIMUM_CLIENT_VERSION");
 /// raising the minimum breaks people, so they are deliberately separate
 /// numbers rather than one.
 const RECOMMENDED_CLIENT_VERSION: &str = env!("HOODIK_RECOMMENDED_CLIENT_VERSION");
+
+/// First app release that sends a TOTP token on signature login. Signature
+/// 2FA for every client other than the bundled web turns on when
+/// [`MINIMUM_CLIENT_VERSION`] reaches this. 2.6.3+70 shipped without that
+/// prompt, so this is 2.6.4. Do not bump the minimum just to flip the check.
+const SIGNATURE_2FA_MIN_CLIENT_VERSION: &str = "2.6.4";
+
+/// `version` is at least `threshold`. A build suffix (`2.6.3+70`) compares
+/// as the numeric prefix, so a build of an older release stays below a
+/// newer threshold. Missing parts count as zero. Equal counts.
+fn version_at_least(version: &str, threshold: &str) -> bool {
+    fn parts(version: &str) -> impl Iterator<Item = u64> + '_ {
+        version
+            .split(['+', '-'])
+            .next()
+            .unwrap_or(version)
+            .split('.')
+            .map(|part| {
+                part.chars()
+                    .take_while(|c| c.is_ascii_digit())
+                    .collect::<String>()
+                    .parse::<u64>()
+                    .unwrap_or(0)
+            })
+    }
+
+    let mut left = parts(version);
+    let mut right = parts(threshold);
+    loop {
+        match (left.next(), right.next()) {
+            (None, None) => return true,
+            (left, right) => {
+                let left = left.unwrap_or(0);
+                let right = right.unwrap_or(0);
+                if left != right {
+                    return left > right;
+                }
+            }
+        }
+    }
+}
 
 async fn liveness(method: &'static str) -> actix_web::HttpResponse {
     // `METHOD` and `message` are kept for backward compatibility: existing
@@ -174,5 +226,25 @@ pub async fn engage(context: Context) -> AppResult<()> {
             .run()
             .await
             .map_err(Error::from)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{version_at_least, MINIMUM_CLIENT_VERSION, SIGNATURE_2FA_MIN_CLIENT_VERSION};
+
+    #[test]
+    fn signature_2fa_turns_on_at_2_6_4() {
+        let threshold = SIGNATURE_2FA_MIN_CLIENT_VERSION;
+        assert!(!version_at_least("2.6.0", threshold));
+        assert!(!version_at_least("2.6.2", threshold));
+        assert!(!version_at_least("2.6.3", threshold));
+        assert!(!version_at_least("2.6.3+70", threshold));
+        assert!(version_at_least("2.6.4", threshold));
+        assert!(version_at_least("2.6.4+1", threshold));
+        assert!(version_at_least("2.7.0", threshold));
+        // Today's compiled minimum is still below the threshold, so the
+        // policy installed by app() is off.
+        assert!(!version_at_least(MINIMUM_CLIENT_VERSION, threshold));
     }
 }

@@ -11,10 +11,7 @@
 mod helpers;
 
 use actix_web::{http::StatusCode, test};
-use auth::{
-    data::signature::Signature,
-    mock::generate_fingerprint_nonce,
-};
+use auth::{data::signature::Signature, mock::generate_fingerprint_nonce};
 use hoodik::server;
 
 /// The wire format upgraded clients sign, pinned independently of the server's
@@ -29,6 +26,7 @@ fn client_nonce_body(fingerprint: &str, timestamp: i64, private_pem: &str) -> Si
         signature: Some(signature),
         timestamp: Some(timestamp),
         nonce: Some(nonce),
+        token: None,
     }
 }
 

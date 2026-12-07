@@ -5,7 +5,7 @@
 //! The 2FA gate is forced per request with `x-hoodik-test-signature-2fa`
 //! (`on` or `off`). With no test header, `X-Hoodik-Client: web` is checked
 //! immediately because that bundle can prompt. Every other client follows
-//! the compiled minimum client version, which is still below 2.6.3, so a
+//! the compiled minimum client version, which is still below 2.6.4, so a
 //! shipped app that sends no token keeps working.
 
 #[path = "./helpers.rs"]
@@ -126,7 +126,11 @@ async fn post(
     let bytes = test::read_body(resp).await;
     let message = serde_json::from_slice::<serde_json::Value>(&bytes)
         .ok()
-        .and_then(|v| v.get("message").and_then(|m| m.as_str()).map(str::to_string))
+        .and_then(|v| {
+            v.get("message")
+                .and_then(|m| m.as_str())
+                .map(str::to_string)
+        })
         .unwrap_or_default();
     Posted {
         status,
@@ -331,7 +335,12 @@ async fn wrong_token_is_invalid_otp_and_is_charged() {
         &[],
     )
     .await;
-    assert_eq!(posted.status, StatusCode::TOO_MANY_REQUESTS, "{}", posted.message);
+    assert_eq!(
+        posted.status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "{}",
+        posted.message
+    );
 }
 
 #[actix_web::test]
@@ -343,7 +352,11 @@ async fn right_token_logs_in() {
 
     let posted = post(
         &app,
-        &signed_body(&owner.rsa_fingerprint, &owner.rsa_private, Some(&current_otp())),
+        &signed_body(
+            &owner.rsa_fingerprint,
+            &owner.rsa_private,
+            Some(&current_otp()),
+        ),
         "10.77.2.4",
         Some("on"),
         None,
@@ -571,7 +584,12 @@ async fn another_users_session_does_not_skip_the_prompt() {
         &[],
     )
     .await;
-    assert_eq!(other_login.status, StatusCode::OK, "{}", other_login.message);
+    assert_eq!(
+        other_login.status,
+        StatusCode::OK,
+        "{}",
+        other_login.message
+    );
     let session = other_login.session.expect("other session");
 
     set_secret(&context.db, owner.user_id, Some(OTP_SECRET.to_string())).await;
@@ -716,10 +734,7 @@ async fn no_override_keeps_todays_policy_off_for_a_shipped_client() {
     let owner = helpers::seed_legacy_user(&context.db, "sig-shipped@example.com").await;
     set_secret(&context.db, owner.user_id, Some(OTP_SECRET.to_string())).await;
 
-    for (ip, client) in [
-        ("10.77.8.2", Some("app/2.6.2")),
-        ("10.77.8.3", None),
-    ] {
+    for (ip, client) in [("10.77.8.2", Some("app/2.6.2")), ("10.77.8.3", None)] {
         let posted = post(
             &app,
             &signed_body(&owner.rsa_fingerprint, &owner.rsa_private, None),
@@ -835,7 +850,8 @@ async fn old_fingerprint_without_a_token_asks_for_a_code() {
     let app = test::init_service(server::app(context.clone())).await;
     let owner = helpers::seed_legacy_user(&context.db, "sig-trans-prompt@example.com").await;
     set_secret(&context.db, owner.user_id, Some(OTP_SECRET.to_string())).await;
-    let (old_fp, old_pem) = attach_old_rsa(&context.db, owner.user_id, &owner.rsa_fingerprint).await;
+    let (old_fp, old_pem) =
+        attach_old_rsa(&context.db, owner.user_id, &owner.rsa_fingerprint).await;
 
     let posted = post(
         &app,
@@ -857,7 +873,8 @@ async fn old_fingerprint_with_the_right_token_logs_in() {
     let app = test::init_service(server::app(context.clone())).await;
     let owner = helpers::seed_legacy_user(&context.db, "sig-trans-ok@example.com").await;
     set_secret(&context.db, owner.user_id, Some(OTP_SECRET.to_string())).await;
-    let (old_fp, old_pem) = attach_old_rsa(&context.db, owner.user_id, &owner.rsa_fingerprint).await;
+    let (old_fp, old_pem) =
+        attach_old_rsa(&context.db, owner.user_id, &owner.rsa_fingerprint).await;
 
     let posted = post(
         &app,
@@ -880,7 +897,8 @@ async fn old_fingerprint_of_an_unactivated_account_is_inactive() {
     let app = test::init_service(server::app(context.clone())).await;
     let owner = helpers::seed_legacy_user(&context.db, "sig-trans-inactive@example.com").await;
     set_verified(&context.db, owner.user_id, false).await;
-    let (old_fp, old_pem) = attach_old_rsa(&context.db, owner.user_id, &owner.rsa_fingerprint).await;
+    let (old_fp, old_pem) =
+        attach_old_rsa(&context.db, owner.user_id, &owner.rsa_fingerprint).await;
 
     let posted = post(
         &app,

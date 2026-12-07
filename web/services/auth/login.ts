@@ -110,6 +110,7 @@ interface PrivateKeyRequest {
   timestamp: number
   nonce: string
   remember: boolean
+  token?: string
 }
 
 export const store = defineStore('login', () => {
@@ -230,7 +231,7 @@ export const store = defineStore('login', () => {
    * if the jwt is expired, this one only tries to get the authenticated using the jwt
    * which will probably be expired once you try to get it with this function.
    */
-  async function self(store: CryptoStore): Promise<Authenticated> {
+  async function self(store: CryptoStore, token?: string): Promise<Authenticated> {
     const response = await Api.post<undefined, Authenticated>('/api/auth/self')
     const authenticated = response.body as Authenticated
 
@@ -238,7 +239,9 @@ export const store = defineStore('login', () => {
     const keypair = material && (await keyPairFromRememberMe(material, authenticated.user))
 
     if (keypair) {
-      return _withPrivateKey(store, keypair, false)
+      // The caller retries with `token` after two_factor_required. Each call
+      // signs a new nonce; the previous body cannot be reused.
+      return _withPrivateKey(store, keypair, false, token)
     }
 
     throw new Error(`No private key found for user ${authenticated.user.email}`)
@@ -506,17 +509,22 @@ export const store = defineStore('login', () => {
   ): Promise<Authenticated> {
     const material = input.privateKey || ''
 
-    return _withPrivateKey(store, await keyPairFromMaterial(material), !!input.remember)
+    return _withPrivateKey(
+      store,
+      await keyPairFromMaterial(material),
+      !!input.remember,
+      input.token
+    )
   }
 
   /**
    * Attempt to decrypt the private key and get the current user from backend
    * @throws
    */
-  async function withPin(store: CryptoStore, pin: string): Promise<Authenticated> {
+  async function withPin(store: CryptoStore, pin: string, token?: string): Promise<Authenticated> {
     const material = await pk.getPinAndDecrypt(pin)
 
-    return _withPrivateKey(store, await keyPairFromMaterial(material), false)
+    return _withPrivateKey(store, await keyPairFromMaterial(material), false, token)
   }
 
   /**
@@ -526,28 +534,41 @@ export const store = defineStore('login', () => {
   async function _withPrivateKey(
     crypto: CryptoStore,
     keypair: KeyPair,
-    remember: boolean
+    remember: boolean,
+    token?: string
   ): Promise<Authenticated> {
     const curve = keypair.keyType === 'curve25519'
 
     const fingerprint = curve
       ? await ed25519.fingerprint(keypair.publicKey as string)
       : await cryptfns.rsa.getFingerprint(keypair.input as string)
+    // Every call signs a fresh nonce. The server spends that nonce before it
+    // answers two_factor_required, so a retry cannot reuse the previous body.
     const { nonce, timestamp, canonical } = cryptfns.createLoginNonce(fingerprint)
     const signature = curve
       ? await ed25519.sign(canonical, keypair.input as string)
       : await cryptfns.rsa.sign(keypair, canonical)
 
+    // credentials: 'include' sends the session cookie (path /). The refresh
+    // cookie is scoped to /api/auth/refresh and is not attached by the
+    // browser. Header auth also sends Authorization and X-Auth-Refresh from
+    // local storage. Either is enough for the server to treat this as an
+    // unlock of a session that was never logged out.
+    const payload: PrivateKeyRequest = {
+      fingerprint,
+      signature,
+      timestamp,
+      nonce,
+      remember
+    }
+    if (token) {
+      payload.token = token
+    }
+
     const response = await Api.post<PrivateKeyRequest, Authenticated>(
       '/api/auth/signature',
       {},
-      {
-        fingerprint,
-        signature,
-        timestamp,
-        nonce,
-        remember
-      }
+      payload
     )
 
     if (!response.body) {
