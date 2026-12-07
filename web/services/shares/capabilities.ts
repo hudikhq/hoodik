@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 
 import type { Capabilities, ShareRole } from 'types'
 
-import { setDefaultCipher } from '!/cryptfns/cipher'
+import { setDefaultCipher, setLinkCipher } from '!/cryptfns/cipher'
 
 import * as api from './api'
 
@@ -69,6 +69,7 @@ export const capabilitiesStore = defineStore('capabilities', () => {
     try {
       caps.value = await api.getCapabilities()
       setDefaultCipher(caps.value.default_cipher ?? 'aegis128l')
+      setLinkCipher(caps.value.link_cipher)
       lastFetchedAt.value = Math.floor(Date.now() / 1000)
       failedAt = null
     } catch (e) {

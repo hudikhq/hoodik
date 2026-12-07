@@ -199,6 +199,7 @@ async fn main() {
         ),
         encrypted_thumbnail: ActiveValue::Set(None),
         encrypted_file_key: ActiveValue::Set(Some(encrypt_hex(&link_key, file_key_hex.as_bytes()))),
+        cipher: ActiveValue::Set(None),
         created_at: ActiveValue::Set(now),
         expires_at: ActiveValue::Set(None),
     })

@@ -14,6 +14,13 @@ pub struct Sharing {
     /// decrypts with the cipher stored in its own `files.cipher` column.
     #[serde(default = "default_cipher")]
     default_cipher: String,
+    /// Cipher identifier clients use to encrypt new public links, advertised
+    /// through `GET /api/capabilities`. Settings written before this field
+    /// existed stay on Ascon-128a: shipped apps cannot list AEGIS-256 links,
+    /// so the default must not change under them. Existing links decrypt
+    /// with the cipher stored on the link row.
+    #[serde(default = "default_link_cipher")]
+    link_cipher: String,
 }
 
 /// Settings files written before this field existed get the cipher that was
@@ -22,11 +29,18 @@ fn default_cipher() -> String {
     "aegis128l".to_string()
 }
 
+/// Public links stay on the cipher shipped apps can list, until an admin
+/// opts in to AEGIS-256.
+fn default_link_cipher() -> String {
+    "ascon128a".to_string()
+}
+
 impl Default for Sharing {
     fn default() -> Self {
         Self {
             enabled: true,
             default_cipher: default_cipher(),
+            link_cipher: default_link_cipher(),
         }
     }
 }
@@ -47,6 +61,14 @@ impl Sharing {
     pub fn set_default_cipher(&mut self, cipher: String) {
         self.default_cipher = cipher;
     }
+
+    pub fn link_cipher(&self) -> &str {
+        &self.link_cipher
+    }
+
+    pub fn set_link_cipher(&mut self, cipher: String) {
+        self.link_cipher = cipher;
+    }
 }
 
 #[cfg(test)]
@@ -66,5 +88,14 @@ mod tests {
         let json = serde_json::to_string(&sharing).unwrap();
         let parsed: Sharing = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed.default_cipher(), "aegis256");
+    }
+
+    #[test]
+    fn settings_written_before_link_cipher_existed_stay_on_ascon128a() {
+        let sharing: Sharing =
+            serde_json::from_str(r#"{"enabled":true,"default_cipher":"aegis256"}"#).unwrap();
+        assert_eq!(sharing.default_cipher(), "aegis256");
+        assert_eq!(sharing.link_cipher(), "ascon128a");
+        assert_eq!(Sharing::default().link_cipher(), "ascon128a");
     }
 }

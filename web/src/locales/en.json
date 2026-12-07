@@ -192,6 +192,8 @@
       "defaultQuota": "Default Storage Quota",
       "defaultQuotaHint": "Applied to new users at registration. Existing users keep their current quota.",
       "emailFilters": "Email Filters",
+      "linkCipher": "Link cipher",
+      "linkCipherHint": "AEGIS-256 links cannot be listed by Hoodik apps older than 2.6.3. Keep Ascon-128a until your users have updated.",
       "registration": "Registration",
       "requireEmailVerification": "Require email verification",
       "requireEmailVerificationHint": "New users must click a verification link before they can log in.",

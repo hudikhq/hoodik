@@ -235,11 +235,9 @@ export const store = defineStore('links', () => {
         cachedCiphertext ?? (await meta.encryptedMetadata(link.id)).encrypted_thumbnail
       if (!encrypted) return undefined
 
-      const thumbnail = await cryptfns.cipher.decryptString(
-        crypto.LINK_CIPHER,
-        encrypted,
-        link.link_key
-      )
+      const cipher = crypto.linkCipher(link)
+      crypto.assertLinkKeyLength(cipher, link.link_key)
+      const thumbnail = await cryptfns.cipher.decryptString(cipher, encrypted, link.link_key)
       if (!cachedCiphertext) {
         thumbnailCache.put(cacheKey, undefined, encrypted)
       }

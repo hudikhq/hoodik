@@ -322,6 +322,7 @@ async fn test_links_index_is_owner_only() {
         encrypted_link_key: ActiveValue::Set("encrypted-link-key".to_string()),
         encrypted_thumbnail: ActiveValue::Set(None),
         encrypted_file_key: ActiveValue::Set(Some("encrypted-file-key".to_string())),
+        cipher: ActiveValue::Set(None),
         created_at: ActiveValue::Set(now_secs()),
         expires_at: ActiveValue::Set(None),
     })
@@ -391,6 +392,7 @@ async fn test_recipient_cannot_revoke_owner_link() {
         encrypted_link_key: ActiveValue::Set("encrypted-link-key".to_string()),
         encrypted_thumbnail: ActiveValue::Set(None),
         encrypted_file_key: ActiveValue::Set(Some("encrypted-file-key".to_string())),
+        cipher: ActiveValue::Set(None),
         created_at: ActiveValue::Set(now_secs()),
         expires_at: ActiveValue::Set(None),
     })

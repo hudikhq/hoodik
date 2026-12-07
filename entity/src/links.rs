@@ -25,6 +25,10 @@ pub struct Model {
     /// clients; decrypted server-side during a link download stream.
     #[serde(skip_serializing)]
     pub encrypted_file_key: Option<String>,
+    /// Cipher of `encrypted_name`, `encrypted_file_key` and
+    /// `encrypted_thumbnail`. NULL is a legacy Ascon-128a link.
+    #[serde(default)]
+    pub cipher: Option<String>,
     pub created_at: i64,
     /// Cron periodically purges expired rows' file metadata and
     /// `encrypted_file_key` to cut the attack surface on stale links.

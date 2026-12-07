@@ -25,6 +25,12 @@ pub(crate) async fn update(
         return Err(Error::as_validation("sharing.default_cipher", "unknown_cipher"));
     }
 
+    // Narrower than the file cipher: only the two algorithms a link row
+    // can store. AEGIS-128L is a valid file cipher and still not a link cipher.
+    if !matches!(data.sharing.link_cipher(), "ascon128a" | "aegis256") {
+        return Err(Error::as_validation("sharing.link_cipher", "unknown_cipher"));
+    }
+
     context
         .settings
         .update(&context.config, data.into_inner())
