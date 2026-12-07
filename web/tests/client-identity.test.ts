@@ -23,6 +23,18 @@ describe('the client identity header', () => {
     expect(request.headers['X-Hoodik-Client']).not.toMatch(/\d/)
   })
 
+  it('sends the session cookie on signature login and does not refresh a 401 there', () => {
+    // A 401 from /api/auth/signature is the login verdict (missing code, bad
+    // code, inactive account). Replaying it would spend the nonce twice.
+    // The session cookie still has to go out so an unlock of a live session
+    // can skip the prompt. The refresh cookie is path-scoped away from this
+    // route; the browser attaches the session cookie because credentials
+    // are included.
+    expect(Api.isAuthVerdict('/api/auth/signature')).toBe(true)
+    const { fetchOptions } = Api.buildRequest('post', '/api/auth/signature')
+    expect(fetchOptions.credentials).toBe('include')
+  })
+
   it('survives caller-supplied headers', () => {
     const { request } = Api.buildRequest('post', '/api/test', undefined, {}, {
       'Content-Type': 'text/plain'

@@ -83,6 +83,7 @@ storage = { path = "../storage", features = ["mock"] }
 settings = { path = "../settings", features = ["mock"] }
 transfer = { path = "../transfer" }
 util = { path = "../util" }
+google-authenticator = { workspace = true }
 
 # Configuration for metadata of the deb package
 [package.metadata.deb]

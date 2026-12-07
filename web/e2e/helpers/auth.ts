@@ -144,14 +144,22 @@ export async function loginWithTwoFactor(page: Page, email: string, password: st
 }
 
 /**
- * Log in using a PEM private key (alternative login method).
+ * Log in using a recovery key. When `secret` is set, the account has 2FA and
+ * the form asks for a code after the key is accepted. The code is typed the
+ * same way as password login: focus starts in the first box and the sixth
+ * digit submits.
  */
-export async function loginWithPrivateKey(page: Page, privateKey: string) {
+export async function loginWithPrivateKey(page: Page, privateKey: string, secret?: string) {
   await page.goto('/auth/login')
   await page.getByRole('link', { name: 'Login With Private Key' }).click()
   await page.waitForURL('**/private-key')
   await page.locator('#privateKey').fill(privateKey)
   await page.getByRole('button', { name: 'Login' }).click()
+  if (secret) {
+    await page.locator('#token-0').waitFor()
+    await page.locator('#token-0').click()
+    await page.keyboard.type(totpCode(secret))
+  }
   await page.waitForURL('**/')
   await dismissConnectPrompt(page)
 }
