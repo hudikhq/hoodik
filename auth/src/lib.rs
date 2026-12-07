@@ -10,6 +10,13 @@ pub(crate) mod rate_limit;
 
 pub(crate) const REFRESH_PATH: &str = "/api/auth/refresh";
 
+/// Whether signature login requires a second factor for clients other than
+/// the bundled web. `hoodik` sets this from the compiled minimum client
+/// version when it builds the server. The default is off.
+pub fn install_signature_second_factor_policy(enforced: bool) {
+    providers::signature::install_signature_second_factor_policy(enforced);
+}
+
 #[cfg(test)]
 mod test;
 

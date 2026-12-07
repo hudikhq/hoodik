@@ -3,11 +3,16 @@ use context::Context;
 use error::AppResult;
 
 use crate::{
-    auth::Auth,
-    contracts::{cookies::Cookies, provider::AuthProvider},
-    data::signature::Signature,
+    auth::Auth, contracts::cookies::Cookies, data::signature::Signature,
     providers::signature::SignatureProvider,
 };
+
+/// A login that stalls only because the account wants its second factor has
+/// already proved the key. Charging it would spend the guessing budget on
+/// the honest path.
+fn is_two_factor_prompt(e: &error::Error) -> bool {
+    matches!(e, error::Error::Unauthorized(m) if m == "two_factor_required")
+}
 
 /// Perform user authentication with a key fingerprint and signature
 ///
@@ -23,17 +28,24 @@ pub(crate) async fn signature(
     let auth = Auth::new(&context);
     let (user_agent, ip) = util::actix::extract_ip_ua(&req);
 
-    let identity = data.fingerprint.as_deref().unwrap_or_default().trim().to_lowercase();
+    let identity = data
+        .fingerprint
+        .as_deref()
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase();
     let identity = (!identity.is_empty()).then_some(identity.as_str());
     let now = chrono::Utc::now().timestamp();
     crate::rate_limit::check(identity, &ip, now)?;
 
     let provider = SignatureProvider::new(&auth, data.into_inner());
 
-    let authenticated = match provider.authenticate(&user_agent, &ip).await {
+    let authenticated = match provider.authenticate_request(&req, &user_agent, &ip).await {
         Ok(authenticated) => authenticated,
         Err(e) => {
-            crate::rate_limit::charge_failure(identity, &ip, now);
+            if !is_two_factor_prompt(&e) {
+                crate::rate_limit::charge_failure(identity, &ip, now);
+            }
             return Err(e);
         }
     };

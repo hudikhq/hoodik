@@ -2601,6 +2601,7 @@ dependencies = [
  "error",
  "fs",
  "glob",
+ "google-authenticator",
  "links",
  "log",
  "migration",

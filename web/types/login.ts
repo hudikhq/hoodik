@@ -43,4 +43,5 @@ export interface Credentials {
 export interface PrivateKeyLogin {
   privateKey: string
   remember?: boolean
+  token?: string
 }

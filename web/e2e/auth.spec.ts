@@ -64,6 +64,16 @@ test.describe('Login', () => {
     await loginWithPrivateKey(page, privateKey)
     await expect(page).toHaveURL(/\/$/)
   })
+
+  test('can log in with a recovery key when 2FA is enabled', async ({ page }) => {
+    const email = randomEmail()
+    const password = randomPassword()
+    const { privateKey, secret } = await createUserWithTwoFactor(page, email, password)
+    await logout(page)
+
+    await loginWithPrivateKey(page, privateKey, secret)
+    await expect(page).toHaveURL(/\/$/)
+  })
 })
 
 test.describe('Password manager hints', () => {

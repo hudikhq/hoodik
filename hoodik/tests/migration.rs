@@ -528,6 +528,7 @@ async fn test_signature_login_with_old_fingerprint_after_migration() {
             signature: Some(signature),
             timestamp: Some(timestamp),
             nonce: Some(nonce),
+            token: None,
         })
         .to_request();
 
