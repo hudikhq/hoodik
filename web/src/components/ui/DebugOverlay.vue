@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
 import { formatSize } from '!'
 import { wasmMemoryBytes } from '!/cryptfns/wasm'
+import { safeLocalStorage } from '!/safe-storage'
 import { store as downloadStore } from '!/storage/download'
 import { store as uploadStore } from '!/storage/upload'
 
@@ -63,7 +64,7 @@ function stop() {
 
 function toggle() {
   enabled.value = !enabled.value
-  localStorage.setItem(STORAGE_KEY, enabled.value ? '1' : '0')
+  safeLocalStorage().setItem(STORAGE_KEY, enabled.value ? '1' : '0')
   enabled.value ? start() : stop()
 }
 
@@ -80,7 +81,7 @@ useKeyboardShortcuts([
 ])
 
 onMounted(() => {
-  enabled.value = localStorage.getItem(STORAGE_KEY) === '1'
+  enabled.value = safeLocalStorage().getItem(STORAGE_KEY) === '1'
   if (enabled.value) start()
 })
 

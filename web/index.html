@@ -115,6 +115,61 @@
         50% { opacity: 0.6; }
       }
     }
+
+    #boot-failure {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+      max-width: 26rem;
+      max-height: 100%;
+      overflow: auto;
+      padding: 0 1.5rem;
+      text-align: center;
+    }
+
+    #boot-failure h1 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    #boot-failure ul {
+      margin: 0;
+      padding-left: 1.1rem;
+      text-align: left;
+      font-size: 0.8125rem;
+      line-height: 1.5;
+    }
+
+    #boot-failure li + li {
+      margin-top: 0.5rem;
+    }
+
+    #boot-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    #boot-failure button {
+      font: inherit;
+      font-size: 0.8125rem;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid currentColor;
+      border-radius: 0.375rem;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #boot-failure button {
+        transition: none;
+      }
+    }
   </style>
 </head>
 
@@ -138,6 +193,341 @@
   </div>
 
   <div id="app"></div>
+
+  <!--
+    Boot guard. Inline, and before the bundle, because the failure we are
+    catching is the bundle never finishing. Records same-origin script errors
+    and unhandled rejections, probes the environment, and if #boot is still
+    here after the watchdog, replaces the spinner with a reason.
+
+    WebAssembly is fatal on its own: encryption needs it, and the transfer
+    chunk's top-level await never settles without a compiler, so the router
+    never becomes ready. Storage is probed (get, then set/remove) but does not
+    raise the panel by itself. A blocked store used to throw while the bundle
+    evaluated; the app now keeps a memory fallback and can still reach login.
+    The probe is included in the panel when something else actually stops boot.
+
+    Captured errors alone do not raise the panel. A stale-chunk reload is one
+    of those errors, and the panel must not flash before that reload. Once
+    App.vue removes #boot the timer and the listeners go with it.
+  -->
+  <script>
+    (function () {
+      var MAX_ERRORS = 8
+      var MAX_LEN = 300
+      var WATCHDOG_MS = 20000
+      if (
+        typeof window.__BOOT_WATCHDOG_MS__ === 'number' &&
+        isFinite(window.__BOOT_WATCHDOG_MS__) &&
+        window.__BOOT_WATCHDOG_MS__ >= 0
+      ) {
+        WATCHDOG_MS = window.__BOOT_WATCHDOG_MS__
+      }
+
+      var errors = []
+      window.__BOOT_ERRORS__ = errors
+
+      var stopped = false
+      var openedByWatchdog = false
+      var lastLogged = ''
+      var listEl = null
+      var latestDetails = ''
+      var timer = 0
+      var observer = null
+
+      function clip(value) {
+        var text = ''
+        if (typeof value === 'string') text = value
+        else if (value && typeof value.message === 'string') text = value.message
+        else if (value != null) {
+          try {
+            text = String(value)
+          } catch (e) {
+            text = 'unknown error'
+          }
+        }
+        if (text.length > MAX_LEN) text = text.slice(0, MAX_LEN)
+        return text
+      }
+
+      function pushError(value) {
+        var text = clip(value)
+        if (!text) return
+        if (errors.length >= MAX_ERRORS) return
+        errors.push(text)
+      }
+
+      function sameOrigin(filename) {
+        if (!filename) return false
+        try {
+          return new URL(filename, window.location.href).origin === window.location.origin
+        } catch (e) {
+          return false
+        }
+      }
+
+      function onError(event) {
+        if (!sameOrigin(event.filename)) return
+        pushError(event.message || event.error)
+        if (listEl) showFailure(openedByWatchdog)
+      }
+
+      function onRejection(event) {
+        pushError(event.reason)
+        if (listEl) showFailure(openedByWatchdog)
+      }
+
+      window.addEventListener('error', onError)
+      window.addEventListener('unhandledrejection', onRejection)
+
+      function probeStorage(read) {
+        var storage
+        try {
+          storage = read()
+        } catch (e) {
+          return 'unavailable'
+        }
+        if (!storage) return 'unavailable'
+
+        var key = '__hoodik_boot_probe__'
+        var previous
+        try {
+          previous = storage.getItem(key)
+        } catch (e) {
+          return 'unavailable'
+        }
+        try {
+          storage.setItem(key, '1')
+        } catch (e) {
+          return 'unavailable'
+        }
+        try {
+          if (previous === null) storage.removeItem(key)
+          else storage.setItem(key, previous)
+        } catch (e) {
+          return 'unavailable'
+        }
+        return 'ok'
+      }
+
+      function probeWasm() {
+        if (typeof WebAssembly === 'undefined' || typeof WebAssembly.validate !== 'function') {
+          return 'missing'
+        }
+        try {
+          var bytes = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
+          return WebAssembly.validate(bytes) ? 'ok' : 'unusable'
+        } catch (e) {
+          return 'unusable'
+        }
+      }
+
+      function probeSubtle() {
+        try {
+          if (!window.crypto || !window.crypto.subtle) return 'missing'
+          return 'ok'
+        } catch (e) {
+          return 'missing'
+        }
+      }
+
+      var probes = {
+        localStorage: probeStorage(function () {
+          return window.localStorage
+        }),
+        sessionStorage: probeStorage(function () {
+          return window.sessionStorage
+        }),
+        webAssembly: probeWasm(),
+        cryptoSubtle: probeSubtle()
+      }
+      window.__BOOT_PROBES__ = probes
+
+      function pendingAssets() {
+        var assets = window.__BOOT_ASSETS__
+        if (!assets || !assets.length) return []
+        var pending = []
+        for (var i = 0; i < assets.length; i++) {
+          if (!assets[i].done && !assets[i].error) pending.push(String(assets[i].url))
+        }
+        return pending
+      }
+
+      function secondsText(ms) {
+        var seconds = ms / 1000
+        if (seconds === 1) return '1 second'
+        if (Math.abs(seconds - Math.round(seconds)) < 0.001) {
+          return String(Math.round(seconds)) + ' seconds'
+        }
+        return String(Math.round(seconds * 10) / 10) + ' seconds'
+      }
+
+      function reasonItems(fromWatchdog) {
+        var items = []
+        if (probes.webAssembly !== 'ok') {
+          items.push(
+            'WebAssembly is disabled or unavailable in this browser window. Hoodik needs it for encryption.'
+          )
+        }
+        if (probes.localStorage !== 'ok' || probes.sessionStorage !== 'ok') {
+          items.push(
+            'Browser storage is blocked, for example by a cookie setting or a private window restriction.'
+          )
+        }
+        if (fromWatchdog) {
+          items.push('The app did not finish loading within ' + secondsText(WATCHDOG_MS) + '.')
+          var pending = pendingAssets()
+          for (var i = 0; i < pending.length; i++) {
+            items.push('Still waiting on ' + pending[i] + '.')
+          }
+        }
+        for (var j = 0; j < errors.length; j++) items.push(errors[j])
+        if (!items.length) {
+          items.push('The app did not finish loading within ' + secondsText(WATCHDOG_MS) + '.')
+        }
+        return items
+      }
+
+      function detailsText(fromWatchdog) {
+        var lines = [
+          'Hoodik boot diagnostics',
+          'origin: ' + window.location.origin,
+          'userAgent: ' + navigator.userAgent,
+          'probes:',
+          '  localStorage: ' + probes.localStorage,
+          '  sessionStorage: ' + probes.sessionStorage,
+          '  webAssembly: ' + probes.webAssembly,
+          '  cryptoSubtle: ' + probes.cryptoSubtle,
+          'errors:'
+        ]
+        if (!errors.length) lines.push('  (none)')
+        else {
+          for (var i = 0; i < errors.length; i++) lines.push('  - ' + errors[i])
+        }
+        lines.push('pending:')
+        var pending = pendingAssets()
+        if (!pending.length) lines.push('  (none)')
+        else {
+          for (var j = 0; j < pending.length; j++) lines.push('  - ' + pending[j])
+        }
+        lines.push('watchdogMs: ' + WATCHDOG_MS)
+        lines.push('watchdog: ' + (fromWatchdog ? 'yes' : 'no'))
+        return lines.join('\n')
+      }
+
+      function stopGuard() {
+        if (stopped) return
+        stopped = true
+        window.clearTimeout(timer)
+        window.removeEventListener('error', onError)
+        window.removeEventListener('unhandledrejection', onRejection)
+        if (observer) observer.disconnect()
+      }
+
+      function copyText(text) {
+        function fallback() {
+          var area = document.createElement('textarea')
+          area.value = text
+          area.setAttribute('readonly', '')
+          area.style.position = 'fixed'
+          area.style.left = '-9999px'
+          document.body.appendChild(area)
+          area.select()
+          try {
+            document.execCommand('copy')
+          } catch (e) {
+            // The same diagnostics were already written to the console.
+          }
+          area.remove()
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(fallback)
+        } else {
+          fallback()
+        }
+      }
+
+      function showFailure(fromWatchdog) {
+        if (stopped) return
+        var boot = document.getElementById('boot')
+        if (!boot) {
+          stopGuard()
+          return
+        }
+
+        if (fromWatchdog) openedByWatchdog = true
+        var items = reasonItems(openedByWatchdog)
+        latestDetails = detailsText(openedByWatchdog)
+        if (latestDetails !== lastLogged) {
+          console.error('[hoodik] boot failed\n' + latestDetails)
+          lastLogged = latestDetails
+        }
+
+        if (!listEl) {
+          var spinner = document.getElementById('boot-spinner')
+          var hint = document.getElementById('boot-hint')
+          var bytes = document.getElementById('boot-bytes')
+          if (spinner) spinner.remove()
+          if (hint) hint.remove()
+          if (bytes) bytes.remove()
+
+          var panel = document.createElement('div')
+          panel.id = 'boot-failure'
+          panel.setAttribute('data-testid', 'boot-failure')
+
+          var title = document.createElement('h1')
+          title.textContent = 'Hoodik could not start'
+          panel.appendChild(title)
+
+          listEl = document.createElement('ul')
+          panel.appendChild(listEl)
+
+          var actions = document.createElement('div')
+          actions.id = 'boot-actions'
+
+          var reload = document.createElement('button')
+          reload.type = 'button'
+          reload.textContent = 'Reload'
+          reload.addEventListener('click', function () {
+            window.location.reload()
+          })
+
+          var copy = document.createElement('button')
+          copy.type = 'button'
+          copy.textContent = 'Copy details'
+          copy.addEventListener('click', function () {
+            copyText(latestDetails)
+          })
+
+          actions.appendChild(reload)
+          actions.appendChild(copy)
+          panel.appendChild(actions)
+          boot.appendChild(panel)
+          boot.style.opacity = '1'
+          boot.style.animation = 'none'
+        }
+
+        while (listEl.firstChild) listEl.removeChild(listEl.firstChild)
+        for (var i = 0; i < items.length; i++) {
+          var li = document.createElement('li')
+          li.textContent = items[i]
+          listEl.appendChild(li)
+        }
+      }
+
+      if (probes.webAssembly !== 'ok') showFailure(false)
+
+      timer = window.setTimeout(function () {
+        showFailure(true)
+      }, WATCHDOG_MS)
+
+      observer = new MutationObserver(function () {
+        if (!document.getElementById('boot')) stopGuard()
+      })
+      observer.observe(document.body, { childList: true })
+    })()
+  </script>
 
   <!--
     Build-only bootstrap. The build strips the stylesheet, module preloads
@@ -179,26 +569,32 @@
       let received = 0
 
       const track = async (asset) => {
-        const response = await fetch(asset.url)
-        if (!response.ok) throw new Error(asset.url)
+        try {
+          const response = await fetch(asset.url)
+          if (!response.ok) throw new Error(asset.url)
 
-        if (!response.body) {
-          await response.arrayBuffer()
-        } else {
-          const reader = response.body.getReader()
-          for (;;) {
-            const { done, value } = await reader.read()
-            if (done) break
+          if (!response.body) {
+            await response.arrayBuffer()
+          } else {
+            const reader = response.body.getReader()
+            for (;;) {
+              const { done, value } = await reader.read()
+              if (done) break
 
-            received += value.length
-            if (counter && total) {
-              counter.textContent = Math.min(99, Math.round((received / total) * 100)) + '%'
+              received += value.length
+              if (counter && total) {
+                counter.textContent = Math.min(99, Math.round((received / total) * 100)) + '%'
+              }
             }
           }
-        }
 
-        // Styles apply the moment they're here; scripts wait for the rest.
-        if (asset.kind === 'css') attach(asset)
+          // Styles apply the moment they're here; scripts wait for the rest.
+          if (asset.kind === 'css') attach(asset)
+          asset.done = true
+        } catch (error) {
+          asset.error = true
+          throw error
+        }
       }
 
       try {

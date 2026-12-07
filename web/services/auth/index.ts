@@ -6,6 +6,7 @@ import * as logger from '!/logger'
 import type { CryptoStore, LoginStore } from 'types'
 
 import { store as cryptoStore } from '!/crypto'
+import { safeSessionStorage } from '../safe-storage'
 
 export { login, register, pk }
 
@@ -20,15 +21,16 @@ function saveIntendedRoute(route: RouteLocationNormalizedLoaded) {
   const authRoutes = ['login', 'login-private-key', 'decrypt', 'lock', 'setup-lock-screen', 'register', 'register-key', 'register-two-factor', 'register-resend-activation', 'forgot-password', 'activate-email']
   if (authRoutes.includes(name)) return
 
-  sessionStorage.setItem(REDIRECT_KEY, route.fullPath)
+  safeSessionStorage().setItem(REDIRECT_KEY, route.fullPath)
 }
 
 /**
  * Pop the saved redirect path, returning it and clearing storage.
  */
 export function popIntendedRoute(): string | null {
-  const path = sessionStorage.getItem(REDIRECT_KEY)
-  sessionStorage.removeItem(REDIRECT_KEY)
+  const storage = safeSessionStorage()
+  const path = storage.getItem(REDIRECT_KEY)
+  storage.removeItem(REDIRECT_KEY)
 
   // Only allow local paths to prevent open-redirect attacks
   if (path && path.startsWith('/') && !path.startsWith('//')) return path

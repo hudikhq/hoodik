@@ -2,6 +2,7 @@ import { createI18n } from 'vue-i18n'
 import { enUS, fr as frFR, de as deDE, hr as hrHR } from 'date-fns/locale'
 import type { Locale as DateFnsLocale } from 'date-fns'
 import { localeKey } from '@/config'
+import { safeLocalStorage } from '!/safe-storage'
 import en from '@/locales/en.json'
 import fr from '@/locales/fr.json'
 import de from '@/locales/de.json'
@@ -35,7 +36,7 @@ function isSupported(locale: string): locale is SupportedLocale {
  * Stored preference wins, then the browser language, then English.
  */
 export function detectLocale(): SupportedLocale {
-  const stored = localStorage[localeKey]
+  const stored = safeLocalStorage().getItem(localeKey)
 
   if (typeof stored === 'string' && isSupported(stored)) {
     return stored
@@ -79,7 +80,7 @@ export function currentLocale(): SupportedLocale {
 
 export function setLocale(locale: SupportedLocale) {
   i18n.global.locale.value = locale
-  localStorage[localeKey] = locale
+  safeLocalStorage().setItem(localeKey, locale)
   document.documentElement.setAttribute('lang', locale)
 }
 

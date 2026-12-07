@@ -4,6 +4,7 @@ import router from './router'
 import { createPinia } from '!/init'
 import { store as style } from '!/style'
 import { lightModeKey } from '@/config'
+import { safeLocalStorage, safeSessionStorage } from '!/safe-storage'
 import { greeting } from '!/logger'
 import { humanizeError } from '!/index'
 import { isChunkLoadError, isChunkReloadFollowup } from '@/services/chunk-reload'
@@ -23,13 +24,7 @@ window.addEventListener('unhandledrejection', function (event) {
   if (isChunkLoadError(event.reason)) return
   // The preload helper resolves to undefined once the chunk miss is handled,
   // and the router then fails to find the component. Same incident.
-  let storage: Storage | null = null
-  try {
-    storage = window.sessionStorage
-  } catch {
-    storage = null
-  }
-  if (isChunkReloadFollowup(event.reason, storage, Date.now())) return
+  if (isChunkReloadFollowup(event.reason, safeSessionStorage(), Date.now())) return
 
   notify({
     title: i18n.global.t('errors.requestFailed'),
@@ -49,7 +44,7 @@ createApp(App).use(i18n).use(Notifications).use(router).use(pinia).mount('#app')
 const styleStore = style(pinia)
 
 /* Theme: dark unless the user explicitly stored a light preference */
-styleStore.setDarkMode(localStorage[lightModeKey] !== '1')
+styleStore.setDarkMode(safeLocalStorage().getItem(lightModeKey) !== '1')
 
 /* Default title tag */
 window.defaultDocumentTitle = import.meta.env.APP_NAME || 'Hoodik'
