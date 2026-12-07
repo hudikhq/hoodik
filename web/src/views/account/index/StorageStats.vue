@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import CardBox from '@/components/ui/CardBox.vue'
-import StatsTable from '@/components/files/stats/StatsTable.vue'
 import BaseIcon from '@/components/ui/BaseIcon.vue'
 import { store as filesStore } from '!/storage'
+import { totalFilesOf } from '!/usage-totals'
 import { computedAsync } from '@vueuse/core'
 import { computed } from 'vue'
 import { formatSize } from '!/index'
-import { mdiChartDonut, mdiDatabase } from '@mdi/js'
+import { mdiDatabase } from '@mdi/js'
 
 const props = defineProps<{
   class?: string
@@ -44,6 +44,8 @@ const usageTextColor = computed(() => {
   if (usagePercent.value >= 70) return 'text-orangy-800 dark:text-orangy-400'
   return 'text-greeny-500 dark:text-greeny-300'
 })
+
+const totalFiles = computed(() => totalFilesOf(data.value))
 </script>
 <template>
   <CardBox :class="props.class">
@@ -73,15 +75,10 @@ const usageTextColor = computed(() => {
       </div>
     </div>
 
-    <div v-if="data" class="-mx-4 -mb-4">
-      <div class="px-6 pt-4 pb-1">
-        <div class="flex items-center gap-2 mb-2">
-          <BaseIcon :path="mdiChartDonut" :size="14" class="text-brownish-400 dark:text-brownish-50" />
-          <p class="text-xs font-semibold text-brownish-400 dark:text-brownish-50">{{ $t('account.storage.byFileType') }}</p>
-        </div>
-      </div>
-      <div class="px-4 pb-4">
-        <StatsTable :data="data.stats" :max="data.quota" />
+    <div v-if="data" class="-mx-4 -mb-4 px-6 py-4">
+      <div class="flex items-center justify-between">
+        <p class="text-xs font-semibold text-brownish-400 dark:text-brownish-50">{{ $t('files.stats.totalFiles') }}</p>
+        <p class="text-sm font-medium" data-testid="storage-total-files">{{ totalFiles }}</p>
       </div>
     </div>
   </CardBox>

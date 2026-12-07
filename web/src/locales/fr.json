@@ -126,7 +126,6 @@
       "updatedTitle": "Notifications de partage mises à jour"
     },
     "storage": {
-      "byFileType": "Par type de fichier",
       "title": "Utilisation du stockage",
       "unlimited": "illimité"
     },
@@ -242,7 +241,6 @@
       "removeRole": "Retirer le rôle",
       "saveQuota": "Enregistrer le quota",
       "storage": "Stockage",
-      "storageBreakdown": "Répartition du stockage",
       "storageQuota": "Quota de stockage",
       "tfaEnabled": "Activée",
       "tfaNotEnabled": "Non activée",
@@ -598,15 +596,9 @@
     },
     "sharedWithMe": "Partagés avec moi",
     "stats": {
-      "audio": "Audio",
-      "files": "Fichiers",
-      "fonts": "Polices",
-      "images": "Images",
-      "ofMax": "{percent} sur {max}",
-      "text": "Texte",
+      "totalFiles": "Fichiers au total",
       "unlimited": "illimité",
-      "usedOf": "{used} utilisés sur {available}",
-      "videos": "Vidéos"
+      "usedOf": "{used} utilisés sur {available}"
     },
     "transfers": {
       "active": "Actifs",

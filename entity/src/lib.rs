@@ -43,6 +43,10 @@ pub use sea_orm::{
     TransactionTrait, TryGetableMany, Value,
 };
 
+/// Mime label of the single aggregate row in usage summaries.
+/// Shipped clients sum `stats[]`, so this stays a neutral token.
+pub const STATS_AGGREGATE_MIME: &str = "all";
+
 /// Helper to convert `Option<String>` to `Option<Uuid>`
 pub fn option_string_to_uuid(i: Option<String>) -> Option<Uuid> {
     match i {

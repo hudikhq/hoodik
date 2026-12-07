@@ -16,6 +16,10 @@ test.describe('Account preferences', () => {
 
     await page.locator('aside').getByText('Account', { exact: true }).first().click()
 
+    await expect(page.getByText('Total files')).toBeVisible()
+    await expect(page.getByTestId('storage-total-files')).toHaveText('0')
+    await expect(page.getByText('By File Type')).toHaveCount(0)
+
     const toggle = page.getByTestId('account-share-notifications-toggle')
     await toggle.waitFor()
     await expect(toggle).toBeChecked()

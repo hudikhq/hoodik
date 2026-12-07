@@ -126,7 +126,6 @@
       "updatedTitle": "Obavijesti o dijeljenju su ažurirane"
     },
     "storage": {
-      "byFileType": "Po vrsti datoteke",
       "title": "Iskorištenost pohrane",
       "unlimited": "neograničeno"
     },
@@ -242,7 +241,6 @@
       "removeRole": "Ukloni ulogu",
       "saveQuota": "Spremi kvotu",
       "storage": "Pohrana",
-      "storageBreakdown": "Raspodjela pohrane",
       "storageQuota": "Kvota pohrane",
       "tfaEnabled": "Uključena",
       "tfaNotEnabled": "Nije uključena",
@@ -598,15 +596,9 @@
     },
     "sharedWithMe": "Podijeljeno sa mnom",
     "stats": {
-      "audio": "Audio",
-      "files": "Datoteke",
-      "fonts": "Fontovi",
-      "images": "Slike",
-      "ofMax": "{percent} od {max}",
-      "text": "Tekst",
+      "totalFiles": "Ukupno datoteka",
       "unlimited": "neograničenog prostora",
-      "usedOf": "Iskorišteno {used} od {available}",
-      "videos": "Video"
+      "usedOf": "Iskorišteno {used} od {available}"
     },
     "transfers": {
       "active": "Aktivni",

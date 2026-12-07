@@ -6,6 +6,7 @@ import * as download from './download'
 import { downloadAndDecrypt } from './download/sync'
 import { rankSearchResults } from './rank'
 import { emitFileTreeChange } from './events'
+import { withUsageTotals } from '../usage-totals'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import * as cryptfns from '../cryptfns'
@@ -244,7 +245,7 @@ export const store = defineStore('files', () => {
   async function loadStats(force = false): Promise<void> {
     if (!force && stats.value && Date.now() - statsFetchedAt < 15_000) return
 
-    stats.value = await meta.stats()
+    stats.value = withUsageTotals(await meta.stats())
     statsFetchedAt = Date.now()
   }
 

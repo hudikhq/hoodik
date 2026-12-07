@@ -126,7 +126,6 @@
       "updatedTitle": "Freigabe-Benachrichtigungen aktualisiert"
     },
     "storage": {
-      "byFileType": "Nach Dateityp",
       "title": "Speichernutzung",
       "unlimited": "unbegrenzt"
     },
@@ -242,7 +241,6 @@
       "removeRole": "Rolle entfernen",
       "saveQuota": "Kontingent speichern",
       "storage": "Speicher",
-      "storageBreakdown": "Speicheraufteilung",
       "storageQuota": "Speicherkontingent",
       "tfaEnabled": "Aktiviert",
       "tfaNotEnabled": "Nicht aktiviert",
@@ -598,15 +596,9 @@
     },
     "sharedWithMe": "Mit mir geteilt",
     "stats": {
-      "audio": "Audio",
-      "files": "Dateien",
-      "fonts": "Schriftarten",
-      "images": "Bilder",
-      "ofMax": "{percent} von {max}",
-      "text": "Text",
+      "totalFiles": "Dateien insgesamt",
       "unlimited": "unbegrenzt",
-      "usedOf": "{used} von {available} belegt",
-      "videos": "Videos"
+      "usedOf": "{used} von {available} belegt"
     },
     "transfers": {
       "active": "Aktiv",
