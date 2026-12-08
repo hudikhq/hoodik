@@ -51,7 +51,7 @@ const email = computed(() => {
  * Forget the stored private key and redirect to login page
  */
 const forgetPin = async () => {
-  pk.clearPin()
+  await pk.clearPin()
 }
 
 const finish = () => {

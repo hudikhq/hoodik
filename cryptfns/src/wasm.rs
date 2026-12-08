@@ -796,3 +796,11 @@ pub fn entries_encode_v1(
 
     asn1::encode_entries_v1(&entries).ok()
 }
+
+/// Stretch `password` with the current Argon2id parameters.
+/// `out_len` is the number of bytes to return.
+#[wasm_bindgen]
+pub fn argon2id_derive(password: &str, salt: Vec<u8>, out_len: u32) -> Option<Vec<u8>> {
+    crate::utils::set_panic_hook();
+    crate::opaque::argon2id_derive(password.as_bytes(), &salt, out_len as usize).ok()
+}

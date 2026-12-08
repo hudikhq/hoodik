@@ -2,6 +2,17 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 import * as pk from '../../services/auth/pk'
+import { installFakeIndexedDb } from './fakeIndexedDb'
+
+vi.mock('../../services/auth/pinKdf', () => ({
+  derivePinAad: async (pin: string, salt: Uint8Array) => {
+    const pinBytes = new TextEncoder().encode(pin)
+    const buf = new Uint8Array(pinBytes.length + salt.length)
+    buf.set(pinBytes)
+    buf.set(salt, pinBytes.length)
+    return new Uint8Array(await crypto.subtle.digest('SHA-256', buf))
+  }
+}))
 import { recoveryKeyFor } from '../../services/auth/bundle'
 import * as ed25519 from '../../services/cryptfns/ed25519'
 import * as wrapping from '../../services/cryptfns/wrapping'
@@ -59,9 +70,10 @@ function authenticatedFor(fingerprint: string): Authenticated {
 }
 
 describe('PIN unlock — curve25519', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    installFakeIndexedDb()
     setActivePinia(createPinia())
-    pk.clearPin()
+    await pk.clearPin()
     signatureBody = null
   })
 

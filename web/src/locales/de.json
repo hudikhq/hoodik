@@ -361,6 +361,7 @@
       "mustConfirmStoredKey": "Sie müssen bestätigen, dass Sie Ihren Wiederherstellungsschlüssel gespeichert haben",
       "passwordRequired": "Passwort ist erforderlich",
       "passwordTooWeak": "Das Passwort ist zu schwach",
+      "pinTooShort": "Mindestens 6 Zeichen",
       "passwordsDoNotMatch": "Passwörter stimmen nicht überein",
       "privateKeyInvalid": "Ungültiger privater Schlüssel",
       "privateKeyRequired": "Privater Schlüssel ist erforderlich",

@@ -225,7 +225,7 @@ export const store = defineStore('login', () => {
     clearInterval(_refresher.value)
 
     if (full) {
-      pk.clearPin()
+      await pk.clearPin()
     }
 
     return response.body as Authenticated

@@ -361,6 +361,7 @@
       "mustConfirmStoredKey": "You must confirm that you have stored your recovery key",
       "passwordRequired": "Password is required",
       "passwordTooWeak": "Password used is too weak",
+      "pinTooShort": "Use at least 6 characters",
       "passwordsDoNotMatch": "Passwords do not match",
       "privateKeyInvalid": "Invalid private key",
       "privateKeyRequired": "Private key is required",

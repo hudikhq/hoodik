@@ -361,6 +361,7 @@
       "mustConfirmStoredKey": "Moraš potvrditi da je ključ za oporavak spremljen",
       "passwordRequired": "Lozinka je obavezna",
       "passwordTooWeak": "Lozinka je preslaba",
+      "pinTooShort": "Najmanje 6 znakova",
       "passwordsDoNotMatch": "Lozinke se ne podudaraju",
       "privateKeyInvalid": "Privatni ključ nije ispravan",
       "privateKeyRequired": "Privatni ključ je obavezan",

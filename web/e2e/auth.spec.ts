@@ -226,12 +226,25 @@ test.describe('Lock screen', () => {
     // First visit to the lock route without a stored pin walks through setup
     await page.locator('nav a[href*="/auth/pin/lock"]').click()
     await page.waitForURL('**/auth/pin/setup-lock-screen')
-    await page.locator('#password').fill('1234')
-    await page.locator('#confirm_password').fill('1234')
+    await page.locator('#password').fill('12345')
+    await page.locator('#confirm_password').fill('12345')
+    await page.getByRole('button', { name: 'Encrypt and store' }).click()
+    await expect(page.getByText('Use at least 6 characters')).toBeVisible()
+    await expect(page).toHaveURL(/setup-lock-screen/)
+
+    await page.locator('#password').fill('123456')
+    await page.locator('#confirm_password').fill('123456')
     await page.getByRole('button', { name: 'Encrypt and store' }).click()
     await page.waitForURL('**/')
 
-    // A fresh load with a stored pin lands on the lock screen
+    // A fresh load with a stored pin lands on the lock screen, and the pin opens it.
+    await page.goto('/auth/pin/lock')
+    await page.getByRole('button', { name: 'Unlock' }).click()
+    await page.waitForURL('**/auth/decrypt')
+    await page.locator('#password').fill('123456')
+    await page.getByRole('button', { name: 'Unlock' }).click()
+    await page.waitForURL('**/')
+
     await page.goto('/auth/pin/lock')
     await page.getByRole('button', { name: 'Forget account' }).click()
 

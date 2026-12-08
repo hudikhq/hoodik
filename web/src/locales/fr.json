@@ -361,6 +361,7 @@
       "mustConfirmStoredKey": "Vous devez confirmer avoir enregistré votre clé de récupération",
       "passwordRequired": "Le mot de passe est requis",
       "passwordTooWeak": "Le mot de passe est trop faible",
+      "pinTooShort": "Au moins 6 caractères",
       "passwordsDoNotMatch": "Les mots de passe ne correspondent pas",
       "privateKeyInvalid": "Clé privée invalide",
       "privateKeyRequired": "La clé privée est requise",

@@ -58,7 +58,8 @@ import {
   envelope_rewrap,
   transition_sign,
   transition_verify,
-  key_rotation_audit_sign
+  key_rotation_audit_sign,
+  argon2id_derive
 } from '../../node_modules/transfer/transfer.js'
 // @ts-ignore — resolved by the wasm plugin; carries the module's linear memory.
 import { memory as wasmMemory } from '../../node_modules/transfer/transfer_bg.wasm'
@@ -145,5 +146,6 @@ export {
   envelope_rewrap,
   transition_sign,
   transition_verify,
-  key_rotation_audit_sign
+  key_rotation_audit_sign,
+  argon2id_derive
 }
