@@ -879,24 +879,28 @@ async fn test_update_hashes_refuses_a_bare_digest() {
 }
 
 /// md5, sha1 and blake2b on the hashes PUT are ignored. A keyed sha256 is stored.
+/// Digests written when the file was created stay as they were.
 #[actix_web::test]
 async fn test_update_hashes_ignores_unkeyed_digest_fields() {
     let context = context::Context::mock_sqlite().await;
     let app = test::init_service(server::app(context.clone())).await;
 
     register_user!(app, context, alice, "alice@example.com");
-    let file = create_searchable_file!(app, alice, "octopus-note");
-    let token = upload_token!(app, alice, file.id);
+    let created = create_searchable_file!(app, alice, "octopus-note");
+    let token = upload_token!(app, alice, created.id);
     let keyed = "ab".repeat(16);
+    let submitted_md5 = "11".repeat(16);
+    let submitted_sha1 = "22".repeat(20);
+    let submitted_blake2b = "33".repeat(64);
 
     let req = test::TestRequest::put()
-        .uri(&format!("/api/storage/{}/hashes", file.id))
+        .uri(&format!("/api/storage/{}/hashes", created.id))
         .insert_header(("Authorization", format!("Bearer {token}")))
         .set_json(serde_json::json!({
-            "md5": "11".repeat(16),
-            "sha1": "22".repeat(20),
+            "md5": submitted_md5,
+            "sha1": submitted_sha1,
             "sha256": keyed,
-            "blake2b": "33".repeat(64),
+            "blake2b": submitted_blake2b,
         }))
         .to_request();
     let resp = test::call_service(&app, req).await;
@@ -904,7 +908,10 @@ async fn test_update_hashes_ignores_unkeyed_digest_fields() {
     let body = test::read_body(resp).await;
     let file: AppFile = serde_json::from_slice(&body).expect("file");
     assert_eq!(file.sha256.as_deref(), Some(keyed.as_str()));
-    assert_eq!(file.md5, None);
-    assert_eq!(file.sha1, None);
-    assert_eq!(file.blake2b, None);
+    assert_eq!(file.md5, created.md5);
+    assert_eq!(file.sha1, created.sha1);
+    assert_eq!(file.blake2b, created.blake2b);
+    assert_ne!(file.md5.as_deref(), Some(submitted_md5.as_str()));
+    assert_ne!(file.sha1.as_deref(), Some(submitted_sha1.as_str()));
+    assert_ne!(file.blake2b.as_deref(), Some(submitted_blake2b.as_str()));
 }
