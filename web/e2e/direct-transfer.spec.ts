@@ -92,8 +92,17 @@ test.describe('Direct transfer', () => {
     page.on('request', (request) => requested.push({ method: request.method(), url: request.url() }))
 
     await page.setInputFiles('[name="upload-file-input"]', imageFixture)
-    await page.getByTestId('upload-active').waitFor({ state: 'hidden', timeout: 60_000 })
     await expect(page.getByTestId('file-row-test-image.png')).toBeVisible()
+
+    // The row is created before the chunks are committed, and the queue
+    // sentinel is already hidden until that work paints. Wait for the commit
+    // request itself, then for the queue to clear.
+    await expect
+      .poll(() => requested.filter((r) => r.url.includes('/finalize')).length, {
+        timeout: 60_000
+      })
+      .toBeGreaterThan(0)
+    await page.getByTestId('upload-active').waitFor({ state: 'hidden', timeout: 60_000 })
 
     expect(
       requested.filter((r) => r.url.includes('/upload-urls')).length,
@@ -105,11 +114,6 @@ test.describe('Direct transfer', () => {
     expect(
       requested.filter((r) => r.method === 'PUT' && r.url.includes(':9000/')).length,
       'chunks should have been written to the bucket'
-    ).toBeGreaterThan(0)
-
-    expect(
-      requested.filter((r) => r.url.includes('/finalize')).length,
-      'a direct upload has to be committed explicitly'
     ).toBeGreaterThan(0)
 
     // A relayed upload is a POST to the file's own route carrying `?chunk=`.
