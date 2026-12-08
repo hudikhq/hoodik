@@ -136,3 +136,30 @@ pub struct DownloadProgress {
     pub bytes_downloaded: u64,
     pub total_bytes: u64,
 }
+
+/// What an inline upload submits to `PUT /api/storage/{id}/hashes`.
+///
+/// The content digest is keyed under the file's search key, the same value
+/// the web client stores, and comes with the file-scope digest tag. Root-scope
+/// tags need the owner's root key, which this crate never holds, so they are
+/// left out, as an editor's upload does.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeyedHashes {
+    pub sha256: String,
+    pub search_tokens_file: Vec<String>,
+}
+
+impl KeyedHashes {
+    /// Key a hex sha256 of the plaintext under the search key derived from
+    /// the file key.
+    pub fn from_sha256(file_key: &[u8], sha256_hex: &str) -> crate::error::Result<Self> {
+        let search_key = cryptfns::search::file_key(file_key)
+            .map_err(|e| crate::error::Error::Crypto(format!("file search key: {e}")))?;
+        let keyed = cryptfns::search::tag(&search_key, sha256_hex)
+            .map_err(|e| crate::error::Error::Crypto(format!("digest tag: {e}")))?;
+        Ok(Self {
+            search_tokens_file: vec![format!("{keyed}:1")],
+            sha256: keyed,
+        })
+    }
+}

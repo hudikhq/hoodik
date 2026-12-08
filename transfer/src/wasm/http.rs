@@ -1,6 +1,6 @@
 use crate::error::{Error, HttpError, Result};
 use crate::platform::HttpClient;
-use crate::types::{Auth, ChunkResponse, ChunkTarget, FileHashes};
+use crate::types::{Auth, ChunkResponse, ChunkTarget, KeyedHashes};
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
@@ -411,7 +411,7 @@ impl HttpClient for WasmHttpClient {
         &self,
         auth: &Auth,
         file_id: &str,
-        hashes: &FileHashes,
+        hashes: &KeyedHashes,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + '_>> {
         let auth = auth.clone();
         let file_id = file_id.to_string();
