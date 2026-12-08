@@ -1281,6 +1281,7 @@ dependencies = [
  "entity",
  "env_logger",
  "error",
+ "futures",
  "log",
  "migration",
  "sea-orm",

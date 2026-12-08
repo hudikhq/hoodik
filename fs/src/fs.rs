@@ -147,6 +147,31 @@ impl FsProviderContract for StorageProvider<'_> {
         dispatch!(self, tar_content_length_v(filename, version))
     }
 
+    async fn stored_chunk_bytes<T: IntoFilename>(&self, filename: &T) -> AppResult<Vec<(i64, u64)>> {
+        dispatch!(self, stored_chunk_bytes(filename))
+    }
+
+    async fn stored_chunk_bytes_v<T: IntoFilename>(
+        &self,
+        filename: &T,
+        version: i32,
+    ) -> AppResult<Vec<(i64, u64)>> {
+        dispatch!(self, stored_chunk_bytes_v(filename, version))
+    }
+
+    async fn remove_chunk<T: IntoFilename>(&self, filename: &T, chunk: i64) -> AppResult<()> {
+        dispatch!(self, remove_chunk(filename, chunk))
+    }
+
+    async fn remove_chunk_v<T: IntoFilename>(
+        &self,
+        filename: &T,
+        version: i32,
+        chunk: i64,
+    ) -> AppResult<()> {
+        dispatch!(self, remove_chunk_v(filename, version, chunk))
+    }
+
     async fn purge_version<T: IntoFilename>(
         &self,
         filename: &T,
@@ -357,6 +382,31 @@ impl FsProviderContract for Fs<'_> {
         version: i32,
     ) -> AppResult<u64> {
         self.provider().tar_content_length_v(filename, version).await
+    }
+
+    async fn stored_chunk_bytes<T: IntoFilename>(&self, filename: &T) -> AppResult<Vec<(i64, u64)>> {
+        self.provider().stored_chunk_bytes(filename).await
+    }
+
+    async fn stored_chunk_bytes_v<T: IntoFilename>(
+        &self,
+        filename: &T,
+        version: i32,
+    ) -> AppResult<Vec<(i64, u64)>> {
+        self.provider().stored_chunk_bytes_v(filename, version).await
+    }
+
+    async fn remove_chunk<T: IntoFilename>(&self, filename: &T, chunk: i64) -> AppResult<()> {
+        self.provider().remove_chunk(filename, chunk).await
+    }
+
+    async fn remove_chunk_v<T: IntoFilename>(
+        &self,
+        filename: &T,
+        version: i32,
+        chunk: i64,
+    ) -> AppResult<()> {
+        self.provider().remove_chunk_v(filename, version, chunk).await
     }
 
     async fn purge_version<T: IntoFilename>(

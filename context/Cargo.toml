@@ -25,6 +25,7 @@ mock = [
 
 [dependencies]
 actix-web = { workspace = true }
+futures = { workspace = true }
 sea-orm = { workspace = true, features = [
   "sqlx-postgres",
   "sqlx-sqlite",

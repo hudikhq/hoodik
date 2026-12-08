@@ -1,24 +1,11 @@
 use actix_web::{route, web, HttpResponse};
 use auth::data::claims::Claims;
+use context::instance_quota_lock;
 use context::Context;
 use entity::TransactionTrait;
 use error::{AppResult, Error};
-use futures::lock::Mutex;
-use std::sync::OnceLock;
 
 use crate::{data::create_file::CreateFile, repository::Repository};
-
-/// Serializes the instance-quota reserve window so two concurrent creates that
-/// each fit alone cannot jointly exceed the instance ceiling. A Hoodik instance
-/// is a single process, so a process-wide lock around "read instance usage →
-/// reserve → commit" gives the guarantee on every backend; SQLite (the default)
-/// has no row-level `SELECT … FOR UPDATE`, so this is the portable equivalent.
-/// Only taken when an instance quota is configured, so the default self-hosted
-/// path is unaffected.
-fn instance_quota_lock() -> &'static Mutex<()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    LOCK.get_or_init(|| Mutex::new(()))
-}
 
 /// Create a file or get the file context to resume the upload
 ///

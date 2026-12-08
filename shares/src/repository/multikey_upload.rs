@@ -167,6 +167,20 @@ impl Repository<'_> {
             }
         }
 
+        // The instance ceiling, checked and reserved the way the create route
+        // does it: under the shared lock, held until the insert commits.
+        let _instance_guard = match self.context.config.app.storage_instance_quota_bytes {
+            Some(instance_quota) => {
+                let guard = context::instance_quota_lock().lock().await;
+                let used = instance_used_space(self).await?;
+                if used.saturating_add(claimed_size) > instance_quota as i64 {
+                    return Err(Error::BadRequest("quota_exceeded".to_string()));
+                }
+                Some(guard)
+            }
+            None => None,
+        };
+
         // Build a lookup from user_id → row so we can read each
         // member's inherited role and σ_member signature for the new
         // file in one pass below.
@@ -694,6 +708,26 @@ pub(crate) async fn owner_used_space(repo: &Repository<'_>, user_id: Uuid) -> Ap
         .all(&repo.context.db)
         .await?;
     Ok(files.iter().filter_map(|f| f.size).sum())
+}
+
+/// Bytes charged to the whole instance: the declared size of every file,
+/// counted once through its owner row, as the storage create route counts it.
+async fn instance_used_space(repo: &Repository<'_>) -> AppResult<i64> {
+    use entity::{numeric::Numeric, JoinType, QuerySelect, RelationTrait};
+
+    let bytes = user_files::Entity::find()
+        .select_only()
+        .filter(user_files::Column::IsOwner.eq(true))
+        .join(JoinType::InnerJoin, user_files::Relation::Files.def())
+        .column_as(files::Column::Size.sum(), "sum_of_size")
+        .into_tuple::<Option<Numeric>>()
+        .one(&repo.context.db)
+        .await?;
+
+    Ok(bytes
+        .unwrap_or_default()
+        .map(|numeric| numeric.into())
+        .unwrap_or(0))
 }
 
 fn build_new_file(

@@ -108,6 +108,18 @@ async fn upload_one_chunk(
         return Err(Error::as_validation("chunk", "chunk_already_exists"));
     }
 
+    // The quota was charged on the declared size: refuse the bytes that would
+    // take this chunk, or the version, past what that size allows, before
+    // writing them (see `crate::allowance`).
+    let stored = if versioned {
+        storage
+            .stored_chunk_bytes_v(&file, file.target_version())
+            .await?
+    } else {
+        storage.stored_chunk_bytes(&file).await?
+    };
+    crate::allowance::check_chunk(&file, &stored, chunk, request_body.len() as u64)?;
+
     if versioned {
         storage
             .push_v(&file, file.target_version(), chunk, &request_body)
@@ -119,12 +131,29 @@ async fn upload_one_chunk(
     if file.is_file() {
         let stored = if versioned {
             storage
-                .get_uploaded_chunks_v(&file, file.target_version())
+                .stored_chunk_bytes_v(&file, file.target_version())
                 .await?
         } else {
-            storage.get_uploaded_chunks(&file).await?
+            storage.stored_chunk_bytes(&file).await?
         };
 
+        // Requests running in parallel each checked their chunk against what
+        // was stored before them. Checked again now that this chunk is in:
+        // a request that finds the version over its allowance takes its own
+        // chunk back out, so whatever stays stored is within the allowance.
+        let total: u64 = stored.iter().map(|(_, bytes)| *bytes).sum();
+        if let Err(e) = crate::allowance::check_total(&file, total) {
+            if versioned {
+                storage
+                    .remove_chunk_v(&file, file.target_version(), chunk)
+                    .await?;
+            } else {
+                storage.remove_chunk(&file, chunk).await?;
+            }
+            return Err(e);
+        }
+
+        let stored: Vec<i64> = stored.into_iter().map(|(index, _)| index).collect();
         file.chunks_stored = Some(stored.len() as i64);
         file.uploaded_chunks = Some(stored);
     }

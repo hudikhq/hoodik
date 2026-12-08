@@ -124,6 +124,32 @@ pub trait FsProviderContract {
         version: i32,
     ) -> AppResult<u64>;
 
+    /// Index and stored length of every chunk in the legacy flat layout,
+    /// sorted by index. The upload routes compare the sum with what the
+    /// file's declared size allows.
+    async fn stored_chunk_bytes<T: IntoFilename>(&self, filename: &T)
+        -> AppResult<Vec<(i64, u64)>>;
+
+    /// Remove one chunk of the legacy flat layout. No-op if it is not there.
+    async fn remove_chunk<T: IntoFilename>(&self, filename: &T, chunk: i64) -> AppResult<()>;
+
+    /// Remove one chunk of a specific version, with the same legacy fallback
+    /// as [`Self::push_v`]. No-op if it is not there.
+    async fn remove_chunk_v<T: IntoFilename>(
+        &self,
+        filename: &T,
+        version: i32,
+        chunk: i64,
+    ) -> AppResult<()>;
+
+    /// Index and stored length of every chunk of a specific version, sorted
+    /// by index. Same legacy fallback as [`Self::get_uploaded_chunks_v`].
+    async fn stored_chunk_bytes_v<T: IntoFilename>(
+        &self,
+        filename: &T,
+        version: i32,
+    ) -> AppResult<Vec<(i64, u64)>>;
+
     /// Delete a single version's directory and its chunks. No-op if the
     /// directory does not exist (recovery case after a half-finished
     /// abandon).

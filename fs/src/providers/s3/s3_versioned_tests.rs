@@ -715,3 +715,37 @@ async fn direct_urls_are_withheld_when_the_flag_is_off() {
 
     s.clean().await;
 }
+
+#[tokio::test]
+async fn s3_stored_chunk_bytes_and_remove_chunk() {
+    let s = scope().await;
+    let filename = fname();
+
+    s.p().push_v(&filename, 2, 0, b"hello").await.unwrap();
+    s.p().push_v(&filename, 2, 1, b"!").await.unwrap();
+    assert_eq!(
+        s.p().stored_chunk_bytes_v(&filename, 2).await.unwrap(),
+        vec![(0, 5), (1, 1)]
+    );
+    s.p().remove_chunk_v(&filename, 2, 0).await.unwrap();
+    s.p().remove_chunk_v(&filename, 2, 7).await.unwrap();
+    assert_eq!(
+        s.p().stored_chunk_bytes_v(&filename, 2).await.unwrap(),
+        vec![(1, 1)]
+    );
+
+    let legacy = fname_with_timestamp();
+    s.p().push(&legacy, 0, b"old").await.unwrap();
+    s.p().push(&legacy, 1, b"older").await.unwrap();
+    assert_eq!(
+        s.p().stored_chunk_bytes_v(&legacy, 1).await.unwrap(),
+        vec![(0, 3), (1, 5)]
+    );
+    s.p().remove_chunk_v(&legacy, 1, 1).await.unwrap();
+    assert_eq!(
+        s.p().stored_chunk_bytes(&legacy).await.unwrap(),
+        vec![(0, 3)]
+    );
+
+    s.clean().await;
+}

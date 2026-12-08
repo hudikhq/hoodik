@@ -118,6 +118,15 @@ impl Validation for CreateFile {
                         error.add("min:1");
                     }
 
+                    // A chunk carries at least one byte of the declared size,
+                    // so the chunk count cannot inflate what the upload may
+                    // store beyond what the quota was charged for.
+                    if let Some(size) = obj.size {
+                        if !crate::allowance::chunks_fit_size(size, v) {
+                            error.add("max_chunks_for_size");
+                        }
+                    }
+
                     // We won't validate the size of each chunk because we won't allow that
                     // flexibility from the backend
                     // let size = obj.size.unwrap_or(1);

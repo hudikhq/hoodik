@@ -1,3 +1,4 @@
+pub(crate) mod allowance;
 pub(crate) mod permission;
 pub(crate) mod repository;
 

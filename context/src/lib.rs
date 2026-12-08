@@ -9,6 +9,19 @@ pub use sea_orm::DatabaseConnection;
 pub use email::contract::SenderContract;
 use settings::{factory::Factory, Settings};
 
+/// Serializes the instance-quota reserve window so two concurrent writes that
+/// each fit alone cannot jointly exceed the instance ceiling. A Hoodik instance
+/// is a single process, so a process-wide lock around "read instance usage,
+/// reserve, commit" gives the guarantee on every backend; SQLite (the default)
+/// has no row-level `SELECT ... FOR UPDATE`, so this is the portable equivalent.
+/// Every route that reserves instance bytes (create, upload into a shared
+/// folder) takes this one lock. Only taken when an instance quota is
+/// configured, so the default self-hosted path is unaffected.
+pub fn instance_quota_lock() -> &'static futures::lock::Mutex<()> {
+    static LOCK: std::sync::OnceLock<futures::lock::Mutex<()>> = std::sync::OnceLock::new();
+    LOCK.get_or_init(|| futures::lock::Mutex::new(()))
+}
+
 /// Holder of the application context
 /// all the available database connections
 /// and application configurations are in here.

@@ -149,17 +149,29 @@ pub(crate) async fn upload_urls(
     // uploaded a file can re-PUT a chunk of it within that window. AEAD keeps
     // that at self-inflicted corruption the download check catches, never
     // disclosure.
-    let stored: std::collections::HashSet<i64> = if file.use_versioned_layout() {
-        storage.get_uploaded_chunks_v(&file, version).await?
+    let stored = if file.use_versioned_layout() {
+        storage.stored_chunk_bytes_v(&file, version).await?
     } else {
-        storage.get_uploaded_chunks(&file).await?
-    }
-    .into_iter()
-    .collect();
+        storage.stored_chunk_bytes(&file).await?
+    };
 
-    if requested.iter().any(|(chunk, _)| stored.contains(chunk)) {
+    if requested
+        .iter()
+        .any(|(chunk, _)| stored.iter().any(|(index, _)| index == chunk))
+    {
         return Err(Error::as_validation("chunk", "chunk_already_exists"));
     }
+
+    // The lengths are signed into the URLs, so this is the last point where
+    // the server can hold them to what the declared size allows (see
+    // `crate::allowance`): each chunk, and the version with what it already
+    // holds. `finalize` checks again against what actually landed.
+    let allowance = crate::allowance::chunk_allowance(&file);
+    if requested.iter().any(|(_, len)| *len > allowance) {
+        return Err(Error::as_validation("chunk", "chunk_exceeds_declared_size"));
+    }
+    let stored_bytes: u64 = stored.iter().map(|(_, bytes)| *bytes).sum();
+    crate::allowance::check_total(&file, stored_bytes.saturating_add(declared_total))?;
 
     // The client writes straight into the bucket after this, so nothing later
     // in the upload can refuse it for being over quota. Charge the declared
@@ -220,31 +232,11 @@ pub(crate) async fn finalize(
         return Err(Error::as_validation("chunks", "chunks_missing"));
     }
 
-    // Quota was charged against the size the client declared at create or
-    // replace time, and on the direct path nothing of ours sits in front of the
-    // bucket write — so without this a client declares a kilobyte, writes
-    // gigabytes, and is billed for the kilobyte. Ask the store what actually
-    // landed and refuse to commit a version that overruns what was charged.
-    //
-    // The tolerance is the same one the relaying route allows a chunk: the
-    // declared size counts plaintext, while what lands is ciphertext inside a
-    // tar frame, and neither overhead is knowable here. So this bounds the
-    // overrun at that per-chunk allowance rather than reconciling to the byte —
-    // an honest upload is never rejected, and a dishonest one can no longer
-    // exceed its own declared chunk count times a single chunk's slack.
-    let declared = file.target_size().unwrap_or(0).max(0) as u64;
-    let measured = if versioned {
-        storage
-            .tar_content_length_v(&file, file.target_version())
-            .await?
-    } else {
-        storage.tar_content_length(&file).await?
-    };
-    let slack = (fs::MAX_CHUNK_PAYLOAD_BYTES - fs::MAX_CHUNK_SIZE_BYTES)
-        .saturating_mul(target_chunks.max(0) as u64);
-    if measured > declared.saturating_add(slack) {
-        return Err(Error::as_validation("size", "stored_bytes_exceed_declared"));
-    }
+    // Quota is charged on the size declared at create or replace time. On the
+    // direct path the bucket write does not pass through this server, so
+    // `finalize_file` asks the store what landed and refuses, to the byte, a
+    // version that holds more than the declared size plus the cipher's
+    // overhead per declared chunk.
 
     file.chunks_stored = Some(stored.len() as i64);
     file.uploaded_chunks = Some(stored);
