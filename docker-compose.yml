@@ -35,10 +35,9 @@ services:
       timeout: 3s
       retries: 30
     tmpfs:
-      # 4 GB is enough headroom for one full test suite run; each per-test
-      # database is ~10 MB after migrations and the harness leaves them
-      # behind until the container is recreated.
-      - /var/lib/postgresql/data:size=4g
+      # One database per test, left in place until the container is recreated.
+      # 4 GB filled before the last suites. 6 GB covers a full run.
+      - /var/lib/postgresql/data:size=6g
 
   minio:
     image: versity/versitygw:v1.9.0@sha256:eb7f786fcd91e72194e48fcf1ac16302d686bf8e3a71434bdbc067a6efd3fdc7
