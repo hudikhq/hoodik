@@ -40,6 +40,22 @@ export class ForkAbortedError extends Error {
   }
 }
 
+/**
+ * The caller's own wrap target for a fork. The wrapping key comes from the
+ * unlocked local keypair. The server copy of that key is not used.
+ */
+export function ownForkRecipient(
+  user: { pubkey: string; key_type?: string | null },
+  keypair: KeyPair
+): RecipientKey {
+  return {
+    pubkey: user.pubkey,
+    key_type: user.key_type || undefined,
+    wrapping_pubkey: keypair.wrappingPublic ?? null
+  }
+}
+}
+
 function ensureNotAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
     throw new ForkAbortedError()
