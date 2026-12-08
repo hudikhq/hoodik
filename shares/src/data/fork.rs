@@ -51,9 +51,10 @@ impl Validation for ForkBody {
                     }
                     return;
                 }
+                // An empty file is copied as one chunk, like any upload.
                 match obj.size {
-                    Some(v) if v > 0 => {}
-                    Some(_) => error.add("min:1"),
+                    Some(v) if v >= 0 => {}
+                    Some(_) => error.add("min:0"),
                     None => error.add("required"),
                 }
             }),

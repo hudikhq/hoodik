@@ -87,9 +87,12 @@ impl Validation for CreateFile {
                     return;
                 }
 
+                // An empty file is allowed: it is still uploaded as one chunk, the
+                // encryption of no data, so it keeps the regular upload and
+                // finalize flow (`chunks` stays at least 1).
                 if let Some(v) = obj.size {
-                    if v <= 0 {
-                        error.add("min:1")
+                    if v < 0 {
+                        error.add("min:0")
                     }
                 } else {
                     error.add("required")

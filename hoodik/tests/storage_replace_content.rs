@@ -123,9 +123,10 @@ async fn test_replace_content_rejects_directory() {
     context.config.app.cleanup();
 }
 
-/// `size` and `chunks` must be positive. Validation runs before any
-/// repository work, so a zero on either field surfaces as 422 with no
-/// side effects on the file row.
+/// `size` cannot be negative and `chunks` must be positive (an empty file
+/// is one chunk). Validation runs before any repository work, so a bad
+/// value on either field surfaces as 422 with no side effects on the file
+/// row.
 #[actix_web::test]
 async fn test_replace_content_validates_size_and_chunks() {
     let context =
@@ -172,8 +173,9 @@ async fn test_replace_content_validates_size_and_chunks() {
     let file: AppFile = serde_json::from_slice(&body).unwrap();
 
     for payload in [
-        serde_json::json!({ "size": 0, "chunks": 1 }),
+        serde_json::json!({ "size": -1, "chunks": 1 }),
         serde_json::json!({ "size": 10, "chunks": 0 }),
+        serde_json::json!({ "size": 0, "chunks": 0 }),
     ] {
         let req = test::TestRequest::put()
             .uri(format!("/api/storage/{}/content", file.id).as_str())
