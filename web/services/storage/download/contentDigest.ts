@@ -1,3 +1,4 @@
+import Api from '../../api'
 import * as cryptfns from '!/cryptfns'
 import * as logger from '!/logger'
 import * as meta from '../meta'
@@ -33,6 +34,13 @@ export function classifyContentDigest(value: string | null | undefined): Content
  * After a full download: a keyed digest must match the plaintext. A missing
  * or bare digest does not fail the read. Those two are stored keyed when
  * `backfill` is set. A failed store does not fail the download.
+ *
+ * A keyed miss re-reads the current row before it refuses. The listing can
+ * be older than an edit that reset the digest. A fresh missing or bare
+ * digest follows the backfill rules above. A row whose version, size, or
+ * chunk count moved is left unverified. A fresh tag that matches is kept.
+ * The miss stands only when that row is unchanged and the tag still does
+ * not match. A failed re-read refuses the download.
  */
 export async function checkDownloadedDigest(
   file: AppFile,
@@ -47,7 +55,7 @@ export async function checkDownloadedDigest(
   if (shape === 'keyed') {
     const keyed = cryptfns.searchTag(cryptfns.searchFileKey(file.key), bareHex)
     if (keyed.toLowerCase() !== file.sha256!.toLowerCase()) {
-      throw new ContentDigestMismatch()
+      return settleStaleKeyedDigest(file, bareHex, keyed, options)
     }
     return 'verified'
   }
@@ -55,6 +63,80 @@ export async function checkDownloadedDigest(
   if (options.backfill && (shape === 'absent' || shape === 'bare')) {
     await storeKeyedDigest(file, bareHex)
   }
+  return 'unverified'
+}
+
+/** Plain columns from `GET /api/storage/:id/metadata`. The name stays encrypted. */
+interface FileDigestRow {
+  id?: string
+  sha256?: string | null
+  active_version?: number | null
+  size?: number | null
+  chunks?: number | null
+}
+
+/**
+ * Same metadata read as `meta.get`, without decrypting the name. `sha256`,
+ * `active_version`, `size`, and `chunks` are stored in the clear.
+ */
+async function refetchFileRow(fileId: string): Promise<FileDigestRow> {
+  const response = await Api.get<FileDigestRow>(`/api/storage/${fileId}/metadata`)
+  if (!response?.body?.id) {
+    throw new Error('Failed to get file metadata')
+  }
+  return response.body
+}
+
+function contentIdentityChanged(file: AppFile, fresh: FileDigestRow): boolean {
+  return (
+    fresh.active_version !== file.active_version ||
+    (fresh.size ?? null) !== (file.size ?? null) ||
+    (fresh.chunks ?? null) !== (file.chunks ?? null)
+  )
+}
+
+/**
+ * The in-memory keyed tag missed. Decide from the row the server has now.
+ */
+async function settleStaleKeyedDigest(
+  file: AppFile,
+  bareHex: string,
+  keyed: string,
+  options: { backfill?: boolean }
+): Promise<'verified' | 'unverified'> {
+  let fresh: FileDigestRow
+  try {
+    fresh = await refetchFileRow(file.id)
+  } catch {
+    throw new ContentDigestMismatch()
+  }
+
+  const freshShape = classifyContentDigest(fresh.sha256)
+  if (freshShape === 'absent' || freshShape === 'bare') {
+    if (options.backfill) {
+      await storeKeyedDigest(file, bareHex)
+    }
+    return 'unverified'
+  }
+
+  // Checked before the tag. An edit swaps the version and replaces the
+  // digest together; bytes fetched for the previous row are not a mismatch
+  // against the new one.
+  if (contentIdentityChanged(file, fresh)) {
+    logger.warn('[download] content changed under the digest check', file.id)
+    return 'unverified'
+  }
+
+  const freshSha = fresh.sha256
+  if (freshShape === 'keyed' && freshSha && freshSha.toLowerCase() === keyed.toLowerCase()) {
+    file.sha256 = freshSha
+    return 'verified'
+  }
+
+  if (freshShape === 'keyed') {
+    throw new ContentDigestMismatch()
+  }
+
   return 'unverified'
 }
 

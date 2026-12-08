@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import Api from '../services/api'
 import * as cryptfns from '../services/cryptfns'
+import * as logger from '../services/logger'
 import {
   checkDownloadedDigest,
   classifyContentDigest,
@@ -16,8 +18,23 @@ function fileWith(overrides: Partial<AppFile> = {}): AppFile {
   return {
     id: 'file-1',
     key: new Uint8Array([1, 2, 3, 4]),
+    active_version: 1,
+    size: 4,
+    chunks: 1,
     ...overrides
   } as AppFile
+}
+
+function metadata(row: Partial<AppFile>) {
+  return {
+    body: {
+      id: 'file-1',
+      active_version: 1,
+      size: 4,
+      chunks: 1,
+      ...row
+    }
+  }
 }
 
 describe('content digest shape', () => {
@@ -52,6 +69,7 @@ describe('checkDownloadedDigest', () => {
     const bare = sha256Hex(new TextEncoder().encode('matches'))
     const keyed = cryptfns.searchTag(cryptfns.searchFileKey(key), bare)
     const update = vi.spyOn(meta, 'updateHashes')
+    const refetch = vi.spyOn(Api, 'get')
 
     const result = await checkDownloadedDigest(fileWith({ key, sha256: keyed }), bare, {
       backfill: true
@@ -59,6 +77,7 @@ describe('checkDownloadedDigest', () => {
 
     expect(result).toBe('verified')
     expect(update).not.toHaveBeenCalled()
+    expect(refetch).not.toHaveBeenCalled()
   })
 
   it('refuses a keyed digest that does not match the plaintext', async () => {
@@ -66,10 +85,91 @@ describe('checkDownloadedDigest', () => {
     const other = sha256Hex(new TextEncoder().encode('another'))
     const key = new Uint8Array([9, 8, 7, 6])
     const keyed = cryptfns.searchTag(cryptfns.searchFileKey(key), other)
+    vi.spyOn(Api, 'get').mockResolvedValue(metadata({ sha256: keyed }) as never)
 
     await expect(
       checkDownloadedDigest(fileWith({ key, sha256: keyed }), bare, { backfill: true })
     ).rejects.toBeInstanceOf(ContentDigestMismatch)
+  })
+
+  it('accepts a stale keyed row when the fresh row matches the bytes', async () => {
+    const key = new Uint8Array([9, 8, 7, 6])
+    const bare = sha256Hex(new TextEncoder().encode('current bytes'))
+    const stale = cryptfns.searchTag(
+      cryptfns.searchFileKey(key),
+      sha256Hex(new TextEncoder().encode('listing bytes'))
+    )
+    const fresh = cryptfns.searchTag(cryptfns.searchFileKey(key), bare)
+    const update = vi.spyOn(meta, 'updateHashes')
+    vi.spyOn(Api, 'get').mockResolvedValue(metadata({ sha256: fresh }) as never)
+
+    const file = fileWith({ key, sha256: stale })
+    await expect(checkDownloadedDigest(file, bare, { backfill: true })).resolves.toBe('verified')
+    expect(file.sha256).toBe(fresh)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('leaves a changed version unverified instead of refusing', async () => {
+    const key = new Uint8Array([9, 8, 7, 6])
+    const bare = sha256Hex(new TextEncoder().encode('downloaded'))
+    const stale = cryptfns.searchTag(
+      cryptfns.searchFileKey(key),
+      sha256Hex(new TextEncoder().encode('old'))
+    )
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    vi.spyOn(Api, 'get').mockResolvedValue(
+      metadata({ sha256: stale, active_version: 2 }) as never
+    )
+
+    const file = fileWith({ key, sha256: stale })
+    await expect(checkDownloadedDigest(file, bare, { backfill: true })).resolves.toBe('unverified')
+    expect(file.sha256).toBe(stale)
+    expect(warn).toHaveBeenCalled()
+  })
+
+  it('refuses when the fresh row is the same version and still mismatches', async () => {
+    const key = new Uint8Array([9, 8, 7, 6])
+    const bare = sha256Hex(new TextEncoder().encode('downloaded'))
+    const other = cryptfns.searchTag(
+      cryptfns.searchFileKey(key),
+      sha256Hex(new TextEncoder().encode('something else'))
+    )
+    vi.spyOn(Api, 'get').mockResolvedValue(metadata({ sha256: other, active_version: 1 }) as never)
+
+    await expect(
+      checkDownloadedDigest(fileWith({ key, sha256: other }), bare, { backfill: true })
+    ).rejects.toBeInstanceOf(ContentDigestMismatch)
+  })
+
+  it('refuses when the file row cannot be re-read', async () => {
+    const key = new Uint8Array([9, 8, 7, 6])
+    const bare = sha256Hex(new TextEncoder().encode('downloaded'))
+    const stale = cryptfns.searchTag(
+      cryptfns.searchFileKey(key),
+      sha256Hex(new TextEncoder().encode('old'))
+    )
+    vi.spyOn(Api, 'get').mockRejectedValue(new Error('network'))
+
+    await expect(
+      checkDownloadedDigest(fileWith({ key, sha256: stale }), bare, { backfill: true })
+    ).rejects.toBeInstanceOf(ContentDigestMismatch)
+  })
+
+  it('backfills when the fresh digest is missing or bare', async () => {
+    const key = new Uint8Array([9, 8, 7, 6])
+    const bare = sha256Hex(new TextEncoder().encode('to store after a reset'))
+    const keyed = cryptfns.searchTag(cryptfns.searchFileKey(key), bare)
+    const stale = cryptfns.searchTag(
+      cryptfns.searchFileKey(key),
+      sha256Hex(new TextEncoder().encode('before the reset'))
+    )
+    const update = vi.spyOn(meta, 'updateHashes').mockResolvedValue({ id: 'file-1' } as AppFile)
+    vi.spyOn(Api, 'get').mockResolvedValue(metadata({ sha256: null }) as never)
+
+    const file = fileWith({ key, sha256: stale })
+    await expect(checkDownloadedDigest(file, bare, { backfill: true })).resolves.toBe('unverified')
+    expect(file.sha256).toBe(keyed)
+    expect(update).toHaveBeenCalledTimes(1)
   })
 
   it('stores a keyed digest when the column is empty or bare, and keeps the bytes', async () => {
@@ -145,6 +245,15 @@ describe('downloadAndDecrypt digest check', () => {
     expect(new TextDecoder().decode(data)).toBe('downloaded with a digest')
 
     file.sha256 = cryptfns.searchTag(cryptfns.searchFileKey(key), sha256Hex(new Uint8Array([0])))
+    vi.spyOn(Api, 'get').mockResolvedValue({
+      body: {
+        id: file.id,
+        sha256: file.sha256,
+        active_version: file.active_version,
+        size: file.size,
+        chunks: file.chunks
+      }
+    } as never)
     await expect(downloadAndDecrypt(file)).rejects.toBeInstanceOf(ContentDigestMismatch)
   })
 })
