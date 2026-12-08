@@ -877,3 +877,34 @@ async fn test_update_hashes_refuses_a_bare_digest() {
         "a bare 64-hex digest must be refused, not stored"
     );
 }
+
+/// md5, sha1 and blake2b on the hashes PUT are ignored. A keyed sha256 is stored.
+#[actix_web::test]
+async fn test_update_hashes_ignores_unkeyed_digest_fields() {
+    let context = context::Context::mock_sqlite().await;
+    let app = test::init_service(server::app(context.clone())).await;
+
+    register_user!(app, context, alice, "alice@example.com");
+    let file = create_searchable_file!(app, alice, "octopus-note");
+    let token = upload_token!(app, alice, file.id);
+    let keyed = "ab".repeat(16);
+
+    let req = test::TestRequest::put()
+        .uri(&format!("/api/storage/{}/hashes", file.id))
+        .insert_header(("Authorization", format!("Bearer {token}")))
+        .set_json(serde_json::json!({
+            "md5": "11".repeat(16),
+            "sha1": "22".repeat(20),
+            "sha256": keyed,
+            "blake2b": "33".repeat(64),
+        }))
+        .to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = test::read_body(resp).await;
+    let file: AppFile = serde_json::from_slice(&body).expect("file");
+    assert_eq!(file.sha256.as_deref(), Some(keyed.as_str()));
+    assert_eq!(file.md5, None);
+    assert_eq!(file.sha1, None);
+    assert_eq!(file.blake2b, None);
+}
