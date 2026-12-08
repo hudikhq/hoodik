@@ -301,7 +301,11 @@
       "twoFactorBody": "Ovaj račun štiti dvofaktorska autentifikacija. Upiši trenutni kod iz svoje aplikacije za autentifikaciju.",
       "twoFactorLabel": "Kod za autentifikaciju",
       "twoFactorTitle": "Kod za dvofaktorsku prijavu",
-      "withPrivateKey": "Prijava privatnim ključem"
+      "withPrivateKey": "Prijava privatnim ključem",
+      "legacyConfirm": "Ovaj poslužitelj traži staru metodu prijave, koja šalje tvoju lozinku poslužitelju. Nastavi samo ako je račun stvoren prije verzije 2.",
+      "legacyContinue": "Nastavi",
+      "currentMethodOnly": "Ovaj račun koristi trenutnu metodu prijave.",
+      "signInStartFailed": "Prijava se nije mogla pokrenuti."
     },
     "migration": {
       "failedText": "Prijavljen si i sve radi. Nadogradnju računa pokušat ćemo ponovno pri sljedećoj prijavi.",

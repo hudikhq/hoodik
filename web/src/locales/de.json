@@ -301,7 +301,11 @@
       "twoFactorBody": "Dieses Konto ist durch Zwei-Faktor-Authentifizierung geschützt. Gib den aktuellen Code aus deiner Authenticator-App ein.",
       "twoFactorLabel": "Authentifizierungscode",
       "twoFactorTitle": "Zwei-Faktor-Code",
-      "withPrivateKey": "Mit privatem Schlüssel anmelden"
+      "withPrivateKey": "Mit privatem Schlüssel anmelden",
+      "legacyConfirm": "Dieser Server verlangt die alte Anmeldemethode, die dein Passwort an den Server sendet. Fahre nur fort, wenn dieses Konto vor Version 2 erstellt wurde.",
+      "legacyContinue": "Weiter",
+      "currentMethodOnly": "Dieses Konto verwendet die aktuelle Anmeldemethode.",
+      "signInStartFailed": "Die Anmeldung konnte nicht gestartet werden."
     },
     "migration": {
       "failedText": "Sie sind angemeldet und alles funktioniert. Wir versuchen das Upgrade Ihres Kontos bei Ihrer nächsten Anmeldung erneut.",

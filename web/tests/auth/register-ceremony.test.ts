@@ -8,6 +8,7 @@ import * as wrapping from '../../services/cryptfns/wrapping'
 import * as envelope from '../../services/cryptfns/envelope'
 
 import type { CreateUser } from '../../types'
+import { clearOpaqueAccounts, isOpaqueAccount } from '../../services/auth/opaqueAccounts'
 
 const posts: Array<{ path: string; body: unknown }> = []
 
@@ -86,6 +87,7 @@ describe('Register ceremony self-check crypto', () => {
 describe('Register store — request body', () => {
   beforeEach(() => {
     posts.length = 0
+    clearOpaqueAccounts()
     setActivePinia(createPinia())
   })
 
@@ -149,5 +151,6 @@ describe('Register store — request body', () => {
     expect(body.fingerprint).toBe(data.fingerprint)
     expect(typeof body.encrypted_private_key).toBe('string')
     expect(body.opaque_registration_upload).toBe('client-upload')
+    expect(isOpaqueAccount('ceremony@test.com')).toBe(true)
   })
 })

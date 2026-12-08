@@ -6,6 +6,7 @@ import * as wrapping from '../../services/cryptfns/wrapping'
 import * as ed25519 from '../../services/cryptfns/ed25519'
 import * as transition from '../../services/cryptfns/transition'
 import * as pk from '../../services/auth/pk'
+import { clearOpaqueAccounts, isOpaqueAccount } from '../../services/auth/opaqueAccounts'
 import { parseBundle } from '../../services/auth/bundle'
 import { notify } from '@kyvg/vue3-notification'
 
@@ -122,6 +123,7 @@ describe('legacy -> curve25519 migration ceremony', () => {
     vi.mocked(transition.keyRotationAuditSign).mockClear()
     vi.mocked(transition.sign).mockClear()
     pk.clearRememberMe()
+    clearOpaqueAccounts()
     setActivePinia(createPinia())
   })
 
@@ -155,7 +157,11 @@ describe('legacy -> curve25519 migration ceremony', () => {
     const login = loginStore()
     const crypto = cryptoStore()
 
-    await login.withCredentials(crypto, { email: 'legacy@test.com', password: PASSWORD })
+    await login.withCredentials(crypto, {
+      email: 'legacy@test.com',
+      password: PASSWORD,
+      allowLegacyPassword: true
+    })
 
     // The re-wraps are staged through migration/rewrap, not carried on complete.
     const rewrap = posts.find((p) => p.path === '/api/auth/migration/rewrap')
@@ -206,6 +212,8 @@ describe('legacy -> curve25519 migration ceremony', () => {
     expect(await ed25519.verify('wrong-file-id', l0.signature, body.new_identity_pubkey)).toBe(
       false
     )
+    expect(isOpaqueAccount('legacy@test.com')).toBe(true)
+    expect(isOpaqueAccount('LEGACY@test.com')).toBe(true)
   })
 
   it('UNIT: signs the key-rotation audit over the server-reconstructed canonical inputs', async () => {
@@ -219,7 +227,11 @@ describe('legacy -> curve25519 migration ceremony', () => {
     const login = loginStore()
     const crypto = cryptoStore()
 
-    await login.withCredentials(crypto, { email: 'legacy@test.com', password: PASSWORD })
+    await login.withCredentials(crypto, {
+      email: 'legacy@test.com',
+      password: PASSWORD,
+      allowLegacyPassword: true
+    })
 
     const complete = posts.find((p) => p.path === '/api/auth/migration/complete')
     const body = complete!.body as {
@@ -256,7 +268,11 @@ describe('legacy -> curve25519 migration ceremony', () => {
     const login = loginStore()
     const crypto = cryptoStore()
 
-    await login.withCredentials(crypto, { email: 'legacy@test.com', password: PASSWORD })
+    await login.withCredentials(crypto, {
+      email: 'legacy@test.com',
+      password: PASSWORD,
+      allowLegacyPassword: true
+    })
 
     expect(posts.find((p) => p.path === '/api/auth/migration/rewrap')).toBeUndefined()
     expect(posts.find((p) => p.path === '/api/auth/migration/complete')).toBeUndefined()
@@ -274,7 +290,11 @@ describe('legacy -> curve25519 migration ceremony', () => {
     const login = loginStore()
     const crypto = cryptoStore()
 
-    await login.withCredentials(crypto, { email: 'legacy@test.com', password: PASSWORD })
+    await login.withCredentials(crypto, {
+      email: 'legacy@test.com',
+      password: PASSWORD,
+      allowLegacyPassword: true
+    })
 
     const rewrap = posts.find((p) => p.path === '/api/auth/migration/rewrap')
     expect(rewrap).toBeDefined()
@@ -309,7 +329,11 @@ describe('legacy -> curve25519 migration ceremony', () => {
 
     // The failure is swallowed into a notification so the user stays logged in;
     // the migration itself must never partially commit.
-    await login.withCredentials(crypto, { email: 'legacy@test.com', password: PASSWORD })
+    await login.withCredentials(crypto, {
+      email: 'legacy@test.com',
+      password: PASSWORD,
+      allowLegacyPassword: true
+    })
 
     // The re-wrap threw before any batch was staged, so nothing was posted.
     expect(posts.find((p) => p.path === '/api/auth/migration/rewrap')).toBeUndefined()
@@ -331,7 +355,11 @@ describe('legacy -> curve25519 migration ceremony', () => {
     const login = loginStore()
     const crypto = cryptoStore()
 
-    await login.withCredentials(crypto, { email: 'legacy@test.com', password: PASSWORD })
+    await login.withCredentials(crypto, {
+      email: 'legacy@test.com',
+      password: PASSWORD,
+      allowLegacyPassword: true
+    })
 
     expect(posts.find((p) => p.path === '/api/auth/migration/rewrap')).toBeUndefined()
     expect(posts.find((p) => p.path === '/api/auth/migration/complete')).toBeUndefined()
@@ -339,6 +367,7 @@ describe('legacy -> curve25519 migration ceremony', () => {
     expect(crypto.keypair.input).toBe(rsaKp.input)
     expect(crypto.keypair.keyType).not.toBe('curve25519')
     expect(crypto.keypair.wrappingPrivate).toBeUndefined()
+    expect(isOpaqueAccount('legacy@test.com')).toBe(false)
   })
 
   it('UNIT: a link key that decrypts to wrong-length hex aborts the ceremony and keeps the RSA key', async () => {
@@ -366,7 +395,11 @@ describe('legacy -> curve25519 migration ceremony', () => {
     const login = loginStore()
     const crypto = cryptoStore()
 
-    await login.withCredentials(crypto, { email: 'legacy@test.com', password: PASSWORD })
+    await login.withCredentials(crypto, {
+      email: 'legacy@test.com',
+      password: PASSWORD,
+      allowLegacyPassword: true
+    })
 
     expect(posts.find((p) => p.path === '/api/auth/migration/rewrap')).toBeUndefined()
     expect(posts.find((p) => p.path === '/api/auth/migration/complete')).toBeUndefined()
@@ -390,7 +423,8 @@ describe('legacy -> curve25519 migration ceremony', () => {
     await login.withCredentials(crypto, {
       email: 'legacy@test.com',
       password: PASSWORD,
-      remember: true
+      remember: true,
+      allowLegacyPassword: true
     })
 
     expect(vi.mocked(notify)).not.toHaveBeenCalled()
@@ -433,7 +467,8 @@ describe('legacy -> curve25519 migration ceremony', () => {
     const { store: cryptoStore } = await import('../../services/crypto')
     await loginStore().withCredentials(cryptoStore(), {
       email: 'legacy@test.com',
-      password: PASSWORD
+      password: PASSWORD,
+      allowLegacyPassword: true
     })
 
     const rewraps = posts.filter((p) => p.path === '/api/auth/migration/rewrap')
@@ -464,13 +499,7 @@ describe('parseRsaUnwrappedKeyHex', () => {
 
   it('UNIT: rejects empty, odd length, non-hex, and a wrong-length hex', async () => {
     const { parseRsaUnwrappedKeyHex } = await import('../../services/auth/login')
-    const bad = [
-      '',
-      'abc',
-      'not-a-key',
-      'zz'.repeat(32),
-      'ab'.repeat(16)
-    ]
+    const bad = ['', 'abc', 'not-a-key', 'zz'.repeat(32), 'ab'.repeat(16)]
 
     for (const plaintext of bad) {
       expect(() => parseRsaUnwrappedKeyHex(plaintext)).toThrow(/migration aborted/)

@@ -9,6 +9,13 @@ import { localDateFromUtcString } from '..'
 import * as pk from './pk'
 import * as pkBundle from './bundle'
 import * as migrationNotice from './migration-notice'
+import {
+  isOpaqueAccount,
+  rememberOpaqueAccount,
+  LegacySignInRequired,
+  OpaqueAccountRefused,
+  SignInStartFailed
+} from './opaqueAccounts'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Authenticated, Credentials, CryptoStore, KeyPair, PrivateKeyLogin, User } from 'types'
@@ -306,8 +313,8 @@ export const store = defineStore('login', () => {
     const keypair = material
       ? await keyPairFromRememberMe(material, response.body.user)
       : crypto.keypair.input
-        ? crypto.keypair
-        : null
+      ? crypto.keypair
+      : null
 
     if (!keypair) {
       throw new Error(
@@ -321,43 +328,57 @@ export const store = defineStore('login', () => {
   }
 
   /**
-   * Perform login operation regularly with normal credentials.
-   * This now branches based on /login/start:
-   * - legacy (security_version=0): password login + auto-migration ceremony if needed
-   * - migrated: OPAQUE login
+   * Email and password login.
+   * /login/start chooses the method. An opaque answer finishes the OPAQUE
+   * exchange. A password answer sends the password only after an explicit
+   * confirmation, and never for an account this browser already signed in
+   * with OPAQUE. A missing route or an incomplete opaque answer is an error.
    */
   async function withCredentials(
     crypto: CryptoStore,
     credentials: Credentials
   ): Promise<Authenticated> {
-    // Always start an OPAQUE client login attempt first (local only). This produces
-    // the credential_request we must send to /login/start. The server will tell us
-    // whether to continue with OPAQUE or fall back to legacy password.
+    // Local only. Produces the credential_request sent to /login/start.
     const clientStart = await opaque.clientLoginStart(credentials.password)
 
     let start: LoginStartResponse
     try {
       start = await loginStart(credentials.email, clientStart.message)
     } catch (e) {
-      // Servers predating the OPAQUE endpoints have no /login/start route.
-      // Fall back to the legacy password login so the client keeps working
-      // against self-hosted instances that have not upgraded yet.
       if (e instanceof ErrorResponse && e.status === 404) {
-        start = { method: 'password' }
-      } else {
-        throw e
+        throw new SignInStartFailed()
       }
+      throw e
     }
 
-    if (start.method === 'opaque' && start.login_id && start.credential_response) {
-      return await _withOpaque(crypto, credentials, start, clientStart.state)
+    if (start.method === 'opaque') {
+      if (!start.login_id || !start.credential_response || !start.ksf) {
+        throw new SignInStartFailed()
+      }
+      const authenticated = await _withOpaque(crypto, credentials, start, clientStart.state)
+      rememberOpaqueAccount(credentials.email)
+      return authenticated
     }
 
-    // Legacy password path (server said "password" or the account is not migrated).
+    if (start.method !== 'password') {
+      throw new SignInStartFailed()
+    }
+
+    if (isOpaqueAccount(credentials.email)) {
+      throw new OpaqueAccountRefused()
+    }
+
+    if (!credentials.allowLegacyPassword) {
+      throw new LegacySignInRequired()
+    }
+
+    // Older password method. The confirmation flag stays on the client.
+    const loginBody: Credentials = { ...credentials }
+    delete loginBody.allowLegacyPassword
     const response = await Api.post<Credentials, Authenticated>(
       '/api/auth/login',
       undefined,
-      credentials
+      loginBody
     )
 
     if (!response.body) {
@@ -403,7 +424,12 @@ export const store = defineStore('login', () => {
     const secVer = authenticated.user.security_version ?? 0
     if (secVer === 0 && credentials.password && credentials.privateKey) {
       try {
-        await runMigrationCeremony(authenticated, credentials.privateKey, credentials.password, crypto)
+        await runMigrationCeremony(
+          authenticated,
+          credentials.privateKey,
+          credentials.password,
+          crypto
+        )
 
         // The remember-me material persisted above is the RSA key of a
         // now-curve account; a reload would reject it against the new
@@ -411,6 +437,7 @@ export const store = defineStore('login', () => {
         if (credentials.remember) {
           await pk.setRememberMe(pkBundle.recoveryKeyFor(crypto.keypair), deviceId)
         }
+        rememberOpaqueAccount(authenticated.user.email)
       } catch (e) {
         logger.error('[auth] auto-migration ceremony failed (user stays legacy)', e)
         notify({
@@ -465,9 +492,11 @@ export const store = defineStore('login', () => {
     const env = authenticated.user.encrypted_private_key as string
     const bundle = await envelope.open(kek, env)
 
-    const { identity: edPriv, wrapping: xPriv, rsa } = pkBundle.parseBundle(
-      new TextDecoder().decode(bundle)
-    )
+    const {
+      identity: edPriv,
+      wrapping: xPriv,
+      rsa
+    } = pkBundle.parseBundle(new TextDecoder().decode(bundle))
 
     const kp: KeyPair = {
       input: edPriv || authenticated.user.pubkey || '',
@@ -640,15 +669,11 @@ export const store = defineStore('login', () => {
    * or has migrated to OPAQUE. This is the first step for any email+password
    * login attempt.
    */
-  async function loginStart(
-    email: string,
-    credentialRequest: string
-  ): Promise<LoginStartResponse> {
-    const resp = await Api.post(
-      '/api/auth/login/start',
-      undefined,
-      { email, credential_request: credentialRequest }
-    )
+  async function loginStart(email: string, credentialRequest: string): Promise<LoginStartResponse> {
+    const resp = await Api.post('/api/auth/login/start', undefined, {
+      email,
+      credential_request: credentialRequest
+    })
     if (!resp.body) {
       throw new Error('No response from login/start')
     }
@@ -739,7 +764,12 @@ export const store = defineStore('login', () => {
       const signature = await ed25519.sign(lk.file_id, newEdPriv)
       rewrappedLinkKeys.push({ link_id: lk.link_id, encrypted_link_key: newWrapped, signature })
       if (!linkSelfCheckSample) {
-        linkSelfCheckSample = { blob: newWrapped, linkKey: linkKeyBytes, fileId: lk.file_id, signature }
+        linkSelfCheckSample = {
+          blob: newWrapped,
+          linkKey: linkKeyBytes,
+          fileId: lk.file_id,
+          signature
+        }
       }
     }
 
@@ -779,12 +809,13 @@ export const store = defineStore('login', () => {
 
     // 4. OPAQUE registration (must be authenticated)
     const regStart = await opaque.clientRegistrationStart(password)
-    const regStartResp = await Api.post<
-      OpaqueRegisterStartRequest,
-      OpaqueRegisterStartResponse
-    >('/api/auth/pake/register/start', undefined, {
-      registration_request: regStart.message
-    })
+    const regStartResp = await Api.post<OpaqueRegisterStartRequest, OpaqueRegisterStartResponse>(
+      '/api/auth/pake/register/start',
+      undefined,
+      {
+        registration_request: regStart.message
+      }
+    )
     if (!regStartResp.body) {
       throw new Error('No response from pake/register/start')
     }

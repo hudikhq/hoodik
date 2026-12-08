@@ -38,6 +38,11 @@ export interface Credentials {
   token?: string
   privateKey?: string
   remember?: boolean
+  /**
+   * Set only after the person confirms the older sign-in method.
+   * Never sent to the server.
+   */
+  allowLegacyPassword?: boolean
 }
 
 export interface PrivateKeyLogin {
