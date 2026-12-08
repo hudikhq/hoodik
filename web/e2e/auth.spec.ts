@@ -282,4 +282,21 @@ test.describe('Lock screen', () => {
     await page.getByRole('button', { name: 'Yes, forget it' }).click()
     await page.waitForURL('**/auth/login')
   })
+
+  test('an older-format stored pin is cleared and goes straight to login', async ({ page }) => {
+    await page.goto('/auth/login')
+    await page.evaluate(() => {
+      localStorage.setItem('lscache-PIN_SAVE_PRIVATE_KEY', JSON.stringify('b2xkLWZvcm1hdA=='))
+      localStorage.setItem('lscache-PIN_SAVE_PRIVATE_KEY_EMAIL', JSON.stringify('old@test.com'))
+    })
+
+    await page.goto('/auth/pin/lock')
+    await page.waitForURL('**/auth/login')
+    await expect(page.getByText('Could not unlock')).toHaveCount(0)
+
+    const left = await page.evaluate(() =>
+      Object.keys(localStorage).filter((k) => k.includes('PIN_SAVE_PRIVATE_KEY'))
+    )
+    expect(left).toEqual([])
+  })
 })

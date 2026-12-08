@@ -74,11 +74,19 @@ fn ksf() -> CryptoResult<Argon2<'static>> {
     build_argon2(p.m_cost, p.t_cost, p.p_cost)
 }
 
-/// Stretch a passphrase with the current Argon2id parameters.
+/// Argon2id parameters for the web lock-screen PIN. They are fixed here and
+/// are not the account KSF parameters, so a change to those never touches a
+/// stored PIN. Changing these means the stored record format version changes
+/// too, and the old record is dropped.
+#[cfg(not(feature = "fast-test-kdf"))]
+const PIN_KSF: (u32, u32, u32) = (64 * 1024, 3, 1);
+#[cfg(feature = "fast-test-kdf")]
+const PIN_KSF: (u32, u32, u32) = (8 * 1024, 1, 1);
+
+/// Stretch a passphrase with the fixed lock-screen Argon2id parameters.
 /// Callers use the output as associated data. It is not an encryption key.
 pub fn argon2id_derive(password: &[u8], salt: &[u8], out_len: usize) -> CryptoResult<Vec<u8>> {
-    let params = current_ksf_params();
-    argon2id_derive_with(password, salt, out_len, params.m_cost, params.t_cost, params.p_cost)
+    argon2id_derive_with(password, salt, out_len, PIN_KSF.0, PIN_KSF.1, PIN_KSF.2)
 }
 
 pub(crate) fn argon2id_derive_with(

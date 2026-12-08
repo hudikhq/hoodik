@@ -1,7 +1,7 @@
 import { argon2id_derive, init } from '../cryptfns/wasm'
 
 /**
- * Argon2id(PIN, salt) with the current KSF parameters.
+ * Argon2id(PIN, salt) with fixed lock-screen parameters.
  * The bytes are AES-GCM additional data for the lock-screen wrap.
  */
 export async function derivePinAad(pin: string, salt: Uint8Array): Promise<Uint8Array> {
