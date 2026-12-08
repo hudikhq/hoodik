@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { totpCode } from './totp'
 
 export function randomEmail() {
@@ -118,7 +118,29 @@ export async function loginAsUser(
     await page.locator('input[name="remember"]').check()
   }
   await page.getByRole('button', { name: 'Login' }).click()
-  await page.waitForURL('**/')
+
+  // Curve accounts land on the files view. An older account stops on a
+  // confirmation step first; continue once that step is on screen.
+  const continueLegacy = page.getByTestId('login-legacy-continue')
+  await expect
+    .poll(
+      async () => {
+        if (await continueLegacy.isVisible().catch(() => false)) return 'legacy'
+        try {
+          if (new URL(page.url()).pathname === '/') return 'home'
+        } catch {
+          // The URL can be empty for a moment while navigation starts.
+        }
+        return 'pending'
+      },
+      { timeout: 30_000 }
+    )
+    .not.toBe('pending')
+
+  if (await continueLegacy.isVisible()) {
+    await continueLegacy.click()
+    await page.waitForURL('**/')
+  }
   await dismissConnectPrompt(page)
 }
 

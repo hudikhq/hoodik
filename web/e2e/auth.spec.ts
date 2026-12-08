@@ -262,7 +262,7 @@ test.describe('Lock screen', () => {
 
     // A fresh load with a stored pin lands on the lock screen, and the pin opens it.
     await page.goto('/auth/pin/lock')
-    await page.getByRole('button', { name: 'Unlock' }).click()
+    await page.getByRole('link', { name: 'Unlock' }).click()
     await page.waitForURL('**/auth/decrypt')
     await page.locator('#password').fill('123456')
     await page.getByRole('button', { name: 'Unlock' }).click()
