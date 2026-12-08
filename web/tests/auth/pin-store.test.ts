@@ -52,16 +52,36 @@ describe('lock screen store', () => {
     expect(await pk.getPinAndDecrypt(SHORT_PIN)).toBe('legacy-length')
   })
 
-  it('opens a previous record once and replaces it', async () => {
+  it('drops an older-format record without opening it', async () => {
     const previous = await aes.encryptString('old-bundle', SHORT_PIN)
     const lscache = await import('lscache')
     lscache.set('PIN_SAVE_PRIVATE_KEY', previous)
     lscache.set('PIN_SAVE_PRIVATE_KEY_EMAIL', 'ada@test.com')
     expect(typeof pk.getPin()).toBe('string')
 
-    expect(await pk.getPinAndDecrypt(SHORT_PIN)).toBe('old-bundle')
-    expect(pk.getPin()).toMatchObject({ v: 2 })
-    expect(await pk.getPinAndDecrypt(SHORT_PIN)).toBe('old-bundle')
+    expect(pk.hasPin()).toBe(false)
+    expect(pk.getPin()).toBeNull()
+    expect(pk.getPinEmail()).toBeNull()
+  })
+
+  it('resets when an unlock meets an older-format record', async () => {
+    const previous = await aes.encryptString('old-bundle', SHORT_PIN)
+    const lscache = await import('lscache')
+    lscache.set('PIN_SAVE_PRIVATE_KEY', previous)
+    lscache.set('PIN_SAVE_PRIVATE_KEY_EMAIL', 'ada@test.com')
+
+    await expect(pk.getPinAndDecrypt(SHORT_PIN)).rejects.toBeInstanceOf(pk.LockScreenReset)
+    expect(pk.getPin()).toBeNull()
+    expect(pk.getPinEmail()).toBeNull()
+  })
+
+  it('resets and clears when the stored record cannot be read', async () => {
+    const lscache = await import('lscache')
+    lscache.set('PIN_SAVE_PRIVATE_KEY', { v: 2, salt: 1, nonce: null })
+    lscache.set('PIN_SAVE_PRIVATE_KEY_EMAIL', 'ada@test.com')
+
+    expect(pk.hasPin()).toBe(false)
+    expect(pk.getPin()).toBeNull()
   })
 
   it('does not store a new record when IndexedDB is missing', async () => {
@@ -72,15 +92,23 @@ describe('lock screen store', () => {
     expect(pk.hasPin()).toBe(false)
   })
 
-  it('drops a previous record when it cannot be rewritten', async () => {
-    const previous = await aes.encryptString('old-bundle', SHORT_PIN)
-    const lscache = await import('lscache')
-    lscache.set('PIN_SAVE_PRIVATE_KEY', previous)
-    lscache.set('PIN_SAVE_PRIVATE_KEY_EMAIL', 'ada@test.com')
+  it('resets when the device key is gone', async () => {
+    await pk.pinEncryptAndStore('bundle-v2', PIN, 'ada@test.com')
     removeFakeIndexedDb()
 
-    expect(await pk.getPinAndDecrypt(SHORT_PIN)).toBe('old-bundle')
+    await expect(pk.getPinAndDecrypt(PIN)).rejects.toBeInstanceOf(pk.LockScreenReset)
     expect(pk.hasPin()).toBe(false)
+  })
+
+  it('resets and clears when the key derivation fails', async () => {
+    await pk.pinEncryptAndStore('bundle-v2', PIN, 'ada@test.com')
+    const kdf = await import('../../services/auth/pinKdf')
+    const spy = vi.spyOn(kdf, 'derivePinAad').mockRejectedValueOnce(new Error('derive'))
+
+    await expect(pk.getPinAndDecrypt(PIN)).rejects.toBeInstanceOf(pk.LockScreenReset)
+    expect(pk.hasPin()).toBe(false)
+    expect(await loadDeviceKey()).toBeNull()
+    spy.mockRestore()
   })
 
   it('clear removes the record and the device key', async () => {
@@ -92,6 +120,6 @@ describe('lock screen store', () => {
 
     const lscache = await import('lscache')
     lscache.set('PIN_SAVE_PRIVATE_KEY', saved)
-    await expect(pk.getPinAndDecrypt(PIN)).rejects.toThrow('Could not unlock the lock screen')
+    await expect(pk.getPinAndDecrypt(PIN)).rejects.toBeInstanceOf(pk.LockScreenReset)
   })
 })

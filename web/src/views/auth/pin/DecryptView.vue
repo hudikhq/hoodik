@@ -83,6 +83,11 @@ const init = () => {
           return
         }
 
+        if (err instanceof pk.LockScreenReset) {
+          router.replace({ name: 'login' })
+          return
+        }
+
         const error = err as ErrorResponse<unknown>
         config.value.initialErrors = error.validation || {}
         authenticationError.value = humanizeError(err)
@@ -105,6 +110,11 @@ const initToken = () => {
         await login.withPin(crypto, pendingPin.value, token)
         finish()
       } catch (err) {
+        if (err instanceof pk.LockScreenReset) {
+          router.replace({ name: 'login' })
+          return
+        }
+
         authenticationError.value = humanizeError(err)
         codeField.value?.clear()
 

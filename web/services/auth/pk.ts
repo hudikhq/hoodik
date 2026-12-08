@@ -59,8 +59,8 @@ export async function setRememberMe(privateKey: string, deviceId: string) {
 }
 
 /**
- * New lock-screen PINs are at least this long. A PIN already stored under
- * the previous format still unlocks, then it is stored again in the new one.
+ * New lock-screen PINs are at least this long. A PIN that is already stored
+ * keeps working as long as it is in the current format.
  */
 export const MIN_LOCK_PIN_LENGTH = 6
 
@@ -78,6 +78,18 @@ export interface PinRecordV2 {
   wrappedBundle: string
 }
 
+/**
+ * The stored lock-screen record cannot be used any more: it is in an older
+ * format, it cannot be read, or its device key is gone. The record has been
+ * cleared. The caller sends the user straight to the normal sign-in.
+ */
+export class LockScreenReset extends Error {
+  constructor() {
+    super('The lock screen was reset.')
+    this.name = 'LockScreenReset'
+  }
+}
+
 export class LockScreenUnavailable extends Error {
   constructor() {
     super('Lock screen is not available in this browser.')
@@ -93,7 +105,8 @@ export function getPinEmail(): string | null {
 }
 
 /**
- * The stored lock-screen record. A string is the previous format.
+ * The stored lock-screen record as it is in storage. A string is an older
+ * format that {@link hasPin} and {@link getPinAndDecrypt} clear.
  */
 export function getPin(): string | PinRecordV2 | null {
   return lscache.get(PIN_SAVE_PRIVATE_KEY) || null
@@ -103,7 +116,20 @@ export function getPin(): string | PinRecordV2 | null {
  * Do we have private key encrypted with the pin?
  */
 export function hasPin(): boolean {
-  return !!getPin()
+  const stored = getPin()
+
+  if (!stored) {
+    return false
+  }
+
+  if (isPinRecordV2(stored)) {
+    return true
+  }
+
+  // Anything that is not the current record format is dropped.
+  dropPinRecord()
+  void deleteDeviceKey().catch(() => undefined)
+  return false
 }
 
 export async function lockScreenAvailable(): Promise<boolean> {
@@ -168,12 +194,24 @@ export async function pinEncryptAndStore(material: string, pin: string, email: s
   clearRememberMe()
 }
 
+async function reset(): Promise<never> {
+  await clearPin()
+  throw new LockScreenReset()
+}
+
 async function openV2(record: PinRecordV2, pin: string): Promise<string> {
-  const key = await loadDeviceKey()
+  const key = await loadDeviceKey().catch(() => null)
   if (!key) {
-    throw new Error('Could not unlock the lock screen')
+    return reset()
   }
-  const aad = await derivePinAad(pin, cryptfns.uint8.fromBase64(record.salt))
+
+  let aad: Uint8Array
+  try {
+    aad = await derivePinAad(pin, cryptfns.uint8.fromBase64(record.salt))
+  } catch {
+    return reset()
+  }
+
   try {
     const plain = await crypto.subtle.decrypt(
       {
@@ -191,10 +229,10 @@ async function openV2(record: PinRecordV2, pin: string): Promise<string> {
 }
 
 /**
- * Open the stored private material.
- * A previous-format record opens once, then it is stored as v2 and removed.
- * If the new store cannot be written, the previous record is removed and
- * the current unlock still returns the material.
+ * Open the stored private material with the PIN. A wrong PIN is an error and
+ * leaves the record in place. A record in an older format, one that cannot
+ * be read, or one whose device key is gone is cleared and reported as
+ * {@link LockScreenReset}.
  */
 export async function getPinAndDecrypt(pin: string): Promise<string> {
   const stored = getPin()
@@ -203,25 +241,9 @@ export async function getPinAndDecrypt(pin: string): Promise<string> {
     throw new Error('No encrypted private key found')
   }
 
-  if (isPinRecordV2(stored)) {
-    return openV2(stored, pin)
+  if (!isPinRecordV2(stored)) {
+    return reset()
   }
 
-  const material = await cryptfns.aes.decryptString(stored, pin)
-  if (!material) {
-    throw new Error('No encrypted private key found')
-  }
-
-  const email = getPinEmail() || ''
-  try {
-    if (await lockScreenAvailable()) {
-      await pinEncryptAndStore(material, pin, email)
-    } else {
-      dropPinRecord()
-    }
-  } catch {
-    dropPinRecord()
-  }
-
-  return material
+  return openV2(stored, pin)
 }
