@@ -11,8 +11,9 @@ import {
 } from '../shares/editable'
 import { trustedFingerprintsStore } from '../shares'
 import { uuidv4, utcStringFromLocal } from '..'
+import { getActivePinia } from 'pinia'
 
-import type { AppFile, KeyPair, CreateFile } from 'types'
+import type { AppFile, KeyPair, CreateFile, FilesStore } from 'types'
 
 export interface ReplaceContentRequest {
   size: number
@@ -89,7 +90,7 @@ async function persistNoteDigest(
   fileKey: Uint8Array,
   keypair: KeyPair,
   isOwner: boolean
-): Promise<void> {
+): Promise<string | undefined> {
   try {
     const bare = cryptfns.sha256.digest(contentBytes)
     const keyed = cryptfns.searchTag(cryptfns.searchFileKey(fileKey), bare)
@@ -108,8 +109,34 @@ async function persistNoteDigest(
     }
 
     await meta.updateHashes(fileId, update)
+    return keyed
   } catch (err) {
     logger.error('[save] could not persist the note digest for', fileId, ':', err)
+    return undefined
+  }
+}
+
+/**
+ * The open editor holds the row it loaded, and a later download checks that
+ * row. The digest has to land on it, not only on the server. The files
+ * listing is a separate object when the note was opened from a fetch; refresh
+ * it too when that store is already alive. Importing it here would pull the
+ * download path back into the save module.
+ */
+function keepNoteDigest(file: AppFile, keyed: string | undefined) {
+  if (!keyed) return
+  file.sha256 = keyed
+
+  const pinia = getActivePinia() as { _s?: Map<string, FilesStore> } | undefined
+  const files = pinia?._s?.get('files')
+  if (!files) return
+
+  try {
+    const current = files.getItem(file.id)
+    if (!current || current === file || current.sha256 === keyed) return
+    files.updateItem({ ...current, sha256: keyed })
+  } catch (err) {
+    logger.error('[save] could not refresh the stored note digest for', file.id, ':', err)
   }
 }
 
@@ -181,13 +208,21 @@ export async function saveFileContent(
     await uploadChunk(uploadFile, chunkData, i, 0, api)
   }
 
-  await persistNoteDigest(file.id, contentBytes, file.key, keypair, file.is_owner !== false)
+  const keyed = await persistNoteDigest(
+    file.id,
+    contentBytes,
+    file.key,
+    keypair,
+    file.is_owner !== false
+  )
+  keepNoteDigest(file, keyed)
 
   return {
     ...updatedFile,
     key: file.key,
     name: file.name,
-    thumbnail: file.thumbnail
+    thumbnail: file.thumbnail,
+    sha256: keyed ?? updatedFile.sha256
   }
 }
 
@@ -291,7 +326,8 @@ export async function createNote(
   )
 
   if (file.key) {
-    await persistNoteDigest(file.id, contentBytes, file.key, keypair, true)
+    const keyed = await persistNoteDigest(file.id, contentBytes, file.key, keypair, true)
+    keepNoteDigest(file, keyed)
   }
 
   return file
@@ -381,9 +417,16 @@ async function createNoteInSharedFolder(args: {
   )
 
   // The uploader owns what they created, shared folder or not.
-  await persistNoteDigest(newFileId, args.contentBytes, fileKey, args.keypair, true)
-
-  return await meta.get(args.keypair, newFileId)
+  const keyed = await persistNoteDigest(
+    newFileId,
+    args.contentBytes,
+    fileKey,
+    args.keypair,
+    true
+  )
+  const loaded = await meta.get(args.keypair, newFileId)
+  keepNoteDigest(loaded, keyed)
+  return loaded
 }
 
 /**
