@@ -37,6 +37,7 @@ pub fn decrypt_aad(key: Vec<u8>, ciphertext: Vec<u8>, aad: &[u8]) -> CryptoResul
 }
 
 fn encrypt_aead(key: Vec<u8>, plaintext: Vec<u8>, aad: &[u8]) -> CryptoResult<Vec<u8>> {
+    debug_assert_eq!(key.len(), KEY_LENGTH + NONCE_LENGTH, "split_key_nonce length");
     let (key, nonce) = split_key_nonce(key);
 
     let key = Key::<Ascon128a>::from_slice(key.as_ref());

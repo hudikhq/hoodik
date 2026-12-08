@@ -135,7 +135,7 @@ impl Cipher {
         getrandom::getrandom(&mut nonce)?;
 
         let aad = self.chunk_aad(chunk_index, total_chunks);
-        let ciphertext = self.encrypt_aad(self.blob(key, key_len, &nonce), plaintext, &aad)?;
+        let ciphertext = self.encrypt_aad(self.blob(key, key_len, &nonce)?, plaintext, &aad)?;
 
         let mut out = Vec::with_capacity(CHUNK_FORMAT_TAG.len() + nonce_len + ciphertext.len());
         out.extend_from_slice(&CHUNK_FORMAT_TAG);
@@ -167,10 +167,7 @@ impl Cipher {
         ciphertext: Vec<u8>,
     ) -> CryptoResult<Vec<u8>> {
         if !is_tagged_chunk(&ciphertext) {
-            // The legacy path predates total_chunks, so untagged chunks skip
-            // the index-range check below; their AEAD tag still binds the
-            // index through the nonce derivation.
-            return self.decrypt_legacy_chunk(key, chunk_index, ciphertext);
+            return self.decrypt_legacy_chunk(key, chunk_index, total_chunks, ciphertext);
         }
 
         if chunk_index >= total_chunks {
@@ -185,7 +182,7 @@ impl Cipher {
         let (nonce, sealed) = body.split_at(nonce_len);
 
         let aad = self.chunk_aad(chunk_index, total_chunks);
-        self.decrypt_aad(self.blob(key, key_len, nonce), sealed.to_vec(), &aad)
+        self.decrypt_aad(self.blob(key, key_len, nonce)?, sealed.to_vec(), &aad)
     }
 
     /// Decrypt a chunk written before [`CHUNK_FORMAT_TAG`] existed.
@@ -203,8 +200,12 @@ impl Cipher {
         &self,
         key: &[u8],
         chunk_index: u64,
+        total_chunks: u64,
         ciphertext: Vec<u8>,
     ) -> CryptoResult<Vec<u8>> {
+        if chunk_index >= total_chunks {
+            return Err(Error::InvalidChunk("chunk index out of range"));
+        }
         if chunk_index == 0 {
             return self.decrypt(key.to_vec(), ciphertext);
         }
@@ -269,11 +270,22 @@ impl Cipher {
     }
 
     /// The file key's key bytes followed by `nonce`.
-    fn blob(&self, key: &[u8], key_len: usize, nonce: &[u8]) -> Vec<u8> {
-        let mut blob = key.to_vec();
-        blob.resize(key_len, 0);
+    ///
+    /// `key` is either the key bytes alone or the key bytes plus the embedded
+    /// nonce a generated file key carries. `nonce` is exactly one nonce.
+    /// Anything else is rejected. Decrypt paths that still accept older
+    /// lengths go through [`Cipher::decrypt`], not here.
+    fn blob(&self, key: &[u8], key_len: usize, nonce: &[u8]) -> CryptoResult<Vec<u8>> {
+        let nonce_len = self.key_nonce_lengths().1;
+        if nonce.len() != nonce_len || (key.len() != key_len && key.len() != key_len + nonce_len)
+        {
+            return Err(Error::InvalidLength("key and nonce length"));
+        }
+        debug_assert_eq!(nonce.len(), nonce_len);
+        let mut blob = key[..key_len].to_vec();
         blob.extend_from_slice(nonce);
-        blob
+        debug_assert_eq!(blob.len(), key_len + nonce_len);
+        Ok(blob)
     }
 
     /// Associated data of a tagged chunk.
@@ -584,6 +596,38 @@ mod tests {
                 cipher.as_str()
             );
         }
+    }
+
+    #[test]
+    fn legacy_chunk_index_past_the_count_is_refused() {
+        for cipher in ALL_CIPHERS {
+            let key = cipher.generate_key().unwrap();
+            let plaintext = b"chunk zero".to_vec();
+            let legacy = cipher.encrypt(key.clone(), plaintext.clone()).unwrap();
+            assert!(
+                cipher.decrypt_chunk(&key, 4, 4, legacy.clone()).is_err(),
+                "{}",
+                cipher.as_str()
+            );
+            assert!(cipher
+                .decrypt_legacy_chunk(&key, 7, 4, legacy.clone())
+                .is_err());
+            assert_eq!(
+                cipher.decrypt_chunk(&key, 3, 4, legacy).unwrap(),
+                plaintext
+            );
+        }
+    }
+
+    #[test]
+    fn encrypt_chunk_rejects_a_key_of_the_wrong_length() {
+        let cipher = Cipher::Aegis128L;
+        let mut short = cipher.generate_key().unwrap();
+        short.pop();
+        assert!(cipher.encrypt_chunk(&short, 0, 1, b"x".to_vec()).is_err());
+        let mut long = cipher.generate_key().unwrap();
+        long.push(1);
+        assert!(cipher.encrypt_chunk(&long, 0, 1, b"x".to_vec()).is_err());
     }
 
     #[test]
