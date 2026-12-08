@@ -206,6 +206,7 @@ mod tests {
             updated_at: 0,
             share_notifications_enabled: true,
             locale: None,
+            wrapping_key_binding: None,
         }
     }
 

@@ -33,6 +33,10 @@ pub struct FolderMember {
     pub pubkey: String,
     pub key_type: String,
     pub wrapping_pubkey: Option<String>,
+    /// Identity-signed wrapping-key declaration. Absent when the account has
+    /// not published one. A missing value is not an error.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrapping_key_binding: Option<String>,
     pub pubkey_fingerprint: String,
     pub share_role: String,
     pub is_owner: bool,

@@ -45,15 +45,21 @@ export class ForkAbortedError extends Error {
  * unlocked local keypair. The server copy of that key is not used.
  */
 export function ownForkRecipient(
-  user: { pubkey: string; key_type?: string | null },
+  user: {
+    id?: string
+    pubkey: string
+    key_type?: string | null
+    wrapping_key_binding?: string | null
+  },
   keypair: KeyPair
 ): RecipientKey {
   return {
     pubkey: user.pubkey,
     key_type: user.key_type || undefined,
-    wrapping_pubkey: keypair.wrappingPublic ?? null
+    wrapping_pubkey: keypair.wrappingPublic ?? null,
+    user_id: user.id,
+    wrapping_key_binding: user.wrapping_key_binding
   }
-}
 }
 
 function ensureNotAborted(signal?: AbortSignal): void {

@@ -16,6 +16,7 @@ import {
   OpaqueAccountRefused,
   SignInStartFailed
 } from './opaqueAccounts'
+import { publishWrappingKeyBindingIfNeeded } from './keyBinding'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Authenticated, Credentials, CryptoStore, KeyPair, PrivateKeyLogin, User } from 'types'
@@ -158,6 +159,9 @@ export const store = defineStore('login', () => {
     await crypto.set(privateKey)
 
     _refresher.value = setInterval(() => setupRefresh(crypto), 1000)
+    if (typeof privateKey !== 'string') {
+      await publishWrappingKeyBindingIfNeeded(authenticated.user, privateKey)
+    }
   }
 
   /**
@@ -930,6 +934,19 @@ export const store = defineStore('login', () => {
       legacyPrivate: oldRsaPrivPem
     }
     await cryptoStore.set(migratedKp)
+
+    const published: User = {
+      ...authenticated.user,
+      pubkey: newEdPub,
+      fingerprint: newFp,
+      wrapping_pubkey: newXPub,
+      key_type: 'curve25519',
+      wrapping_key_binding: undefined
+    }
+    await publishWrappingKeyBindingIfNeeded(published, migratedKp)
+    if (published.wrapping_key_binding) {
+      authenticated.user.wrapping_key_binding = published.wrapping_key_binding
+    }
 
     migrationNotice.markPending(authenticated.user.id)
     logger.info('[auth] migration ceremony completed successfully')

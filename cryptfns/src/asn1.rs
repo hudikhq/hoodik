@@ -50,9 +50,23 @@ pub const KEY_TRANSITION_V1_PREFIX: &[u8] = b"hoodik-key-transition-v1\0";
 /// never be substituted for the certificate's own new-key signature.
 pub const KEY_ROTATION_AUDIT_V1_PREFIX: &[u8] = b"hoodik-key-rotation-audit-v1\0";
 
+/// Domain-separation prefix for a wrapping-key declaration. The identity key
+/// signs `KEY_BINDING_V1_PREFIX || encode_key_binding_v1`. Kept distinct from
+/// `KEY_TRANSITION_V1_PREFIX` so a transition signature cannot stand in for a
+/// declaration, or the other way around.
+pub const KEY_BINDING_V1_PREFIX: &[u8] = b"hoodik-key-binding-v1\0";
+
 const UUID_LEN: usize = 16;
 const SHA256_LEN: usize = 32;
 const NONCE_LEN: usize = 16;
+
+/// Wrapping algorithm named by a key declaration. The integer is part of the
+/// wire format. `X25519` is the hybrid X25519 + ML-KEM wrapping key.
+#[derive(Enumerated, Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum WrapAlgEnum {
+    X25519 = 0,
+}
 
 /// Three-tier permission encoded as ASN.1 ENUMERATED in the signed payload.
 /// The integer values are part of the wire format and must not be reordered.
@@ -190,6 +204,61 @@ struct KeyTransitionV1Der {
     new_fingerprint: OctetString,
     issued_at: i64,
     extensions: Option<OctetString>,
+}
+
+/// Identity-signed declaration that `wrapping_spki` belongs to `identity_spki`
+/// for `user_id`. Verifiers rebuild these bytes from the user row and the
+/// declared `issued_at` / algorithm. They do not trust a client-supplied body.
+///
+/// `identity_spki` is the Ed25519 SPKI (`KeyType::Curve25519.member_pubkey_der`).
+/// `wrapping_spki` is the hybrid wrapping public container
+/// (`ecdh::public::from_str`), the same bytes a key-transition certificate
+/// commits to as `new_wrapping_key_spki`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct KeyBindingV1 {
+    pub user_id: [u8; UUID_LEN],
+    pub identity_spki: Vec<u8>,
+    pub wrapping_spki: Vec<u8>,
+    pub wrap_alg: WrapAlgEnum,
+    pub issued_at: i64,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Sequence)]
+struct KeyBindingV1Der {
+    version: u8,
+    user_id: OctetString,
+    identity_spki: OctetString,
+    wrapping_spki: OctetString,
+    wrap_alg: WrapAlgEnum,
+    issued_at: i64,
+    extensions: Option<OctetString>,
+}
+
+impl KeyBindingV1Der {
+    fn from_native(p: &KeyBindingV1) -> CryptoResult<Self> {
+        Ok(Self {
+            version: 1,
+            user_id: OctetString::new(Vec::from(p.user_id))?,
+            identity_spki: OctetString::new(p.identity_spki.clone())?,
+            wrapping_spki: OctetString::new(p.wrapping_spki.clone())?,
+            wrap_alg: p.wrap_alg,
+            issued_at: p.issued_at,
+            extensions: None,
+        })
+    }
+
+    fn into_native(self) -> CryptoResult<KeyBindingV1> {
+        if self.version != 1 {
+            return Err(Error::InvalidLength("key_binding_v1: version != 1"));
+        }
+        Ok(KeyBindingV1 {
+            user_id: bytes_to_array::<UUID_LEN>(self.user_id.as_bytes(), "user_id")?,
+            identity_spki: self.identity_spki.as_bytes().to_owned(),
+            wrapping_spki: self.wrapping_spki.as_bytes().to_owned(),
+            wrap_alg: self.wrap_alg,
+            issued_at: self.issued_at,
+        })
+    }
 }
 
 impl KeyTransitionV1Der {
@@ -447,6 +516,17 @@ pub fn encode_member_sig_v1(payload: &MemberSigPayloadV1) -> CryptoResult<Vec<u8
 /// new keys sign.
 pub fn encode_key_transition_v1(payload: &KeyTransitionV1) -> CryptoResult<Vec<u8>> {
     Ok(KeyTransitionV1Der::from_native(payload)?.to_vec()?)
+}
+
+/// DER-encode a wrapping-key declaration body. The identity key signs
+/// `KEY_BINDING_V1_PREFIX ||` this output.
+pub fn encode_key_binding_v1(payload: &KeyBindingV1) -> CryptoResult<Vec<u8>> {
+    Ok(KeyBindingV1Der::from_native(payload)?.to_vec()?)
+}
+
+/// DER-decode a wrapping-key declaration body.
+pub fn decode_key_binding_v1(bytes: &[u8]) -> CryptoResult<KeyBindingV1> {
+    KeyBindingV1Der::from_der(bytes)?.into_native()
 }
 
 /// DER-decode a key-transition certificate body.

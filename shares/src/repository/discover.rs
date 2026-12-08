@@ -53,6 +53,7 @@ impl Repository<'_> {
             pubkey: user.pubkey,
             key_type: user.key_type,
             wrapping_pubkey: user.wrapping_pubkey,
+            wrapping_key_binding: user.wrapping_key_binding,
             fingerprint: user.fingerprint,
         })
     }

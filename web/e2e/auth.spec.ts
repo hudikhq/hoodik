@@ -11,6 +11,29 @@ import {
 } from './helpers/auth'
 
 test.describe('Registration', () => {
+  test('publishes a wrapping key declaration on registration and keeps it on the next login', async ({
+    page
+  }) => {
+    const posts: string[] = []
+    page.on('response', (response) => {
+      if (
+        response.request().method() === 'POST' &&
+        response.url().includes('/api/auth/wrapping-key-binding')
+      ) {
+        posts.push(`${response.status()}`)
+      }
+    })
+
+    const email = randomEmail()
+    const password = randomPassword()
+    await createUser(page, email, password)
+    expect(posts).toEqual(['200'])
+
+    await logout(page)
+    await loginAsUser(page, email, password)
+    expect(posts).toEqual(['200'])
+  })
+
   test('can register a new user (skip 2FA) and land on the file browser', async ({ page }) => {
     const email = randomEmail()
     const password = randomPassword()

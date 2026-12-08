@@ -40,6 +40,7 @@ pub(crate) mod m20260824_000001_file_tokens_source;
 pub(crate) mod m20260828_000001_retokenize_search_index;
 pub(crate) mod m20261204_000001_create_blob_pins;
 pub(crate) mod m20261205_000001_alter_links_add_cipher;
+pub(crate) mod m20261208_000001_alter_users_wrapping_key_binding;
 
 #[cfg(test)]
 mod blob_pins_test;
@@ -94,6 +95,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260828_000001_retokenize_search_index::Migration),
             Box::new(m20261204_000001_create_blob_pins::Migration),
             Box::new(m20261205_000001_alter_links_add_cipher::Migration),
+            Box::new(m20261208_000001_alter_users_wrapping_key_binding::Migration),
         ]
     }
 }

@@ -7,6 +7,7 @@ import * as ed25519 from './ed25519'
 import * as opaque from './opaque'
 import * as envelope from './envelope'
 import * as transition from './transition'
+import * as binding from './binding'
 import * as uint8 from './uint8'
 import * as sha256 from './sha256'
 
@@ -26,7 +27,8 @@ export {
   ed25519,
   opaque,
   envelope,
-  transition
+  transition,
+  binding
 }
 
 /**

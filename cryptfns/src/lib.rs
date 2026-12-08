@@ -3,6 +3,7 @@ pub mod aegis256;
 pub mod aes;
 pub mod asn1;
 pub mod base64;
+pub mod binding;
 pub mod chacha;
 pub mod cipher;
 pub mod crc;

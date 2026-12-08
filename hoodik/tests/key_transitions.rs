@@ -52,6 +52,7 @@ async fn test_key_transition_certificate_persists() {
         updated_at: ActiveValue::Set(Utc::now().timestamp()),
         share_notifications_enabled: ActiveValue::Set(true),
         locale: ActiveValue::NotSet,
+        wrapping_key_binding: ActiveValue::NotSet,
     })
     .exec_without_returning(&context.db)
     .await
@@ -151,6 +152,7 @@ async fn test_old_fingerprint_is_unique() {
         updated_at: ActiveValue::Set(Utc::now().timestamp()),
         share_notifications_enabled: ActiveValue::Set(true),
         locale: ActiveValue::NotSet,
+        wrapping_key_binding: ActiveValue::NotSet,
     })
     .exec_without_returning(&context.db)
     .await

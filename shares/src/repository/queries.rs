@@ -192,6 +192,7 @@ pub(crate) async fn incoming_for_recipient<C: ConnectionTrait>(
                 owner_pubkey: owner.map(|u| u.pubkey.clone()).unwrap_or_default(),
                 owner_key_type: owner.map(|u| u.key_type.clone()).unwrap_or_default(),
                 owner_wrapping_pubkey: owner.and_then(|u| u.wrapping_pubkey.clone()),
+                owner_wrapping_key_binding: owner.and_then(|u| u.wrapping_key_binding.clone()),
                 owner_pubkey_fingerprint: owner
                     .map(|u| u.fingerprint.clone())
                     .unwrap_or_default(),
@@ -300,6 +301,7 @@ pub(crate) async fn events_for_user<C: ConnectionTrait>(
                     pubkey: model.pubkey,
                     key_type: model.key_type,
                     wrapping_pubkey: model.wrapping_pubkey,
+                    wrapping_key_binding: model.wrapping_key_binding,
                     fingerprint: model.fingerprint,
                     key_transition: transitions_by_user.get(&id).cloned(),
                 },

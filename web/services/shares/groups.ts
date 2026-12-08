@@ -230,7 +230,8 @@ export async function shareToGroup(args: ShareToGroupArgs): Promise<void> {
       pubkey: member.pubkey,
       fingerprint: verifiedFingerprint,
       key_type: member.key_type,
-      wrapping_pubkey: member.wrapping_pubkey
+      wrapping_pubkey: member.wrapping_pubkey,
+      wrapping_key_binding: member.wrapping_key_binding
     }
     const entries = await subtree.buildEntriesForSubtree(
       args.subtree,

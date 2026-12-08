@@ -71,6 +71,10 @@ pub struct AuditUserRef {
     pub pubkey: String,
     pub key_type: String,
     pub wrapping_pubkey: Option<String>,
+    /// Identity-signed wrapping-key declaration. Absent when the account has
+    /// not published one. A missing value is not an error.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrapping_key_binding: Option<String>,
     pub fingerprint: String,
     /// Present when this account rotated keys, so a client verifying a
     /// pre-rotation audit-event signature can fall back to their old key.

@@ -33,6 +33,10 @@ pub struct Model {
     pub updated_at: i64,
     pub share_notifications_enabled: bool,
     pub locale: Option<String>,
+    /// `v1.<issued_at>.<wrap_alg>.<signature>`. Absent when the account has
+    /// not published a declaration. Omitted from JSON in that case.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrapping_key_binding: Option<String>,
 }
 
 impl Model {
@@ -89,6 +93,7 @@ mod test {
             updated_at: 0,
             share_notifications_enabled: true,
             locale: None,
+            wrapping_key_binding: None,
         };
 
         let mut user2 = user.clone();

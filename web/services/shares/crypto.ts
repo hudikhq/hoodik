@@ -114,6 +114,13 @@ export interface SignerKey {
 
 export interface RecipientKey extends SignerKey {
   wrapping_pubkey?: string | null
+  /** Account id the declaration and any key transition are bound to. */
+  user_id?: string
+  /**
+   * Identity-signed wrapping-key declaration. Present means it must verify
+   * and name `wrapping_pubkey`. Absent means wrap as usual.
+   */
+  wrapping_key_binding?: string | null
 }
 
 async function verifyAgainstKey(
@@ -281,15 +288,88 @@ export function toBase64Nonce(nonce: Uint8Array): string {
  * For curve25519 accounts the stored value is a hybrid wrap blob; we unwrap
  * with the wrapping private and return hex so callers are unchanged.
  */
-export async function decryptOwnFileKey(
-  encryptedKey: string,
-  privateKey: string
-): Promise<string> {
+export async function decryptOwnFileKey(encryptedKey: string, privateKey: string): Promise<string> {
   if (isCurvePrivate(privateKey)) {
     const keyBytes = await cryptfns.wrapping.unwrap(encryptedKey, privateKey)
     return cryptfns.uint8.toHex(keyBytes)
   }
   return cryptfns.rsa.decryptMessage(privateKey, encryptedKey)
+}
+
+const KEY_NOT_YET_VERIFIED = new Set<string>()
+
+/** Recipients wrapped while no declaration and no key transition were present. */
+export function unverifiedWrappingKeyIds(): string[] {
+  return [...KEY_NOT_YET_VERIFIED]
+}
+
+export function clearUnverifiedWrappingKeys(): void {
+  KEY_NOT_YET_VERIFIED.clear()
+}
+
+export class RecipientKeyMismatch extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'RecipientKeyMismatch'
+  }
+}
+
+const DECLARATION_UNCHECKED = "This recipient's wrapping key declaration could not be checked."
+const DECLARATION_MISMATCH =
+  "This recipient's wrapping key declaration does not match their signing key."
+const TRANSITION_MISMATCH = "This recipient's key change does not match their wrapping key."
+
+function noteVerified(userId: string | undefined): void {
+  if (userId) {
+    KEY_NOT_YET_VERIFIED.delete(userId)
+  }
+}
+
+function noteUnverified(userId: string | undefined): void {
+  if (userId) {
+    KEY_NOT_YET_VERIFIED.add(userId)
+  }
+}
+
+/**
+ * Before a curve wrap: a declaration that is present must verify under the
+ * identity key and name `wrapping_pubkey`. A key transition stands in for a
+ * declaration when no declaration is present, and its new wrapping key must
+ * be the one about to be used. Neither present: wrap as usual.
+ */
+async function assertWrappingKey(recipient: RecipientKey): Promise<void> {
+  const binding = recipient.wrapping_key_binding
+  if (binding) {
+    if (!recipient.user_id || !recipient.wrapping_pubkey) {
+      throw new RecipientKeyMismatch(DECLARATION_UNCHECKED)
+    }
+    const ok = await cryptfns.binding.verifyStored({
+      userId: uuidStringToBytes(recipient.user_id),
+      identityKeyPem: recipient.pubkey,
+      wrappingKeyPem: recipient.wrapping_pubkey,
+      stored: binding
+    })
+    if (!ok) {
+      throw new RecipientKeyMismatch(DECLARATION_MISMATCH)
+    }
+    noteVerified(recipient.user_id)
+    return
+  }
+
+  const transition = recipient.key_transition
+  if (transition) {
+    if (!recipient.user_id || !recipient.wrapping_pubkey) {
+      throw new RecipientKeyMismatch(DECLARATION_UNCHECKED)
+    }
+    const ok = await verifyTransitionCertificate(uuidStringToBytes(recipient.user_id), transition)
+    if (!ok || transition.new_wrapping_key_pem !== recipient.wrapping_pubkey) {
+      throw new RecipientKeyMismatch(TRANSITION_MISMATCH)
+    }
+    noteVerified(recipient.user_id)
+    return
+  }
+
+  noteUnverified(recipient.user_id)
 }
 
 /**
@@ -307,6 +387,7 @@ export async function wrapForRecipient(
     if (!recipient.wrapping_pubkey) {
       throw new Error('curve25519 recipient has no wrapping pubkey')
     }
+    await assertWrappingKey(recipient)
     return cryptfns.wrapping.wrap(cryptfns.uint8.fromHex(fileKeyHex), recipient.wrapping_pubkey)
   }
   return cryptfns.rsa.encryptMessage(fileKeyHex, recipient.pubkey)
@@ -630,13 +711,12 @@ export function buildAuditEventSigInput(args: {
  */
 export function recomputeChainHash(row: ShareEvent, prevHashB64: string | null): string {
   const senderBytes = row.sender_id ? uuidStringToBytes(row.sender_id) : new Uint8Array(16)
-  const recipientBytes = row.recipient_id
-    ? uuidStringToBytes(row.recipient_id)
-    : new Uint8Array(16)
+  const recipientBytes = row.recipient_id ? uuidStringToBytes(row.recipient_id) : new Uint8Array(16)
   // Account-level events (`key_rotation`) carry no file; the server chains them
   // with 16 zero bytes for `file_id`, so match that here.
   const fileBytes = row.file_id ? uuidStringToBytes(row.file_id) : new Uint8Array(16)
-  const wireRole = row.share_role_after === null ? WIRE_ROLE_ABSENT : SHARE_ROLE_WIRE[row.share_role_after]
+  const wireRole =
+    row.share_role_after === null ? WIRE_ROLE_ABSENT : SHARE_ROLE_WIRE[row.share_role_after]
   const der = audit_event_encode_v1(
     senderBytes,
     recipientBytes,
@@ -666,11 +746,7 @@ export function recomputeChainHash(row: ShareEvent, prevHashB64: string | null):
  * per state, so collapsing this to a boolean drops information the user
  * needs.
  */
-export type ChainRowStatus =
-  | 'linked'
-  | 'page-boundary'
-  | 'self-hash-mismatch'
-  | 'link-broken'
+export type ChainRowStatus = 'linked' | 'page-boundary' | 'self-hash-mismatch' | 'link-broken'
 
 /**
  * Result of walking the per-sender chain over a page of events. Indexes
@@ -924,10 +1000,7 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
  * Returns `false` for rows with a NULL signature
  * (system-cascade) — those are surfaced as "system action" in the UI.
  */
-export async function verifyEventSignature(
-  row: ShareEvent,
-  sender: SignerKey
-): Promise<boolean> {
+export async function verifyEventSignature(row: ShareEvent, sender: SignerKey): Promise<boolean> {
   // A `key_rotation` event is signed under the key-rotation scheme, not the
   // share-event canonical — classify it as unverifiable here rather than feed
   // it (and its null file_id) into the wrong canonical builder.

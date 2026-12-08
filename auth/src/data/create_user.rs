@@ -159,6 +159,7 @@ impl CreateUser {
             updated_at: ActiveValue::Set(Utc::now().timestamp()),
             share_notifications_enabled: ActiveValue::Set(true),
             locale: ActiveValue::Set(data.locale),
+            wrapping_key_binding: ActiveValue::NotSet,
         })
     }
 }
