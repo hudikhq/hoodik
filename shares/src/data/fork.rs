@@ -66,7 +66,11 @@ impl Validation for ForkBody {
                     return;
                 }
                 match obj.chunks {
-                    Some(v) if v > 0 => {}
+                    // A chunk carries at least one byte of the declared size
+                    // (the same bound as `storage::allowance`), so the count
+                    // cannot inflate what the copy may store past its quota.
+                    Some(v) if v > 0 && v <= obj.size.unwrap_or(0).max(1) => {}
+                    Some(v) if v > 0 => error.add("max_chunks_for_size"),
                     Some(_) => error.add("min:1"),
                     None => error.add("required"),
                 }

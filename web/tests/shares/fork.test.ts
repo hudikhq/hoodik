@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import * as cryptfns from '../../services/cryptfns'
 import * as sharesApi from '../../services/shares/api'
 import * as shareCrypto from '../../services/shares/crypto'
-import { forkFile, ForkAbortedError } from '../../services/shares/fork'
+import { forkFile, ForkAbortedError, ownForkRecipient } from '../../services/shares/fork'
 import * as downloadSync from '../../services/storage/download/sync'
 import * as meta from '../../services/storage/meta'
 
@@ -116,6 +116,18 @@ async function prepareForkEnvironment(): Promise<SimEnvironment> {
 
   return { kp, source, uploaded, capturedForkBody, plaintext }
 }
+
+describe('own fork recipient', () => {
+  it('uses the local wrapping public key', async () => {
+    const wrappingPrivate = await cryptfns.wrapping.generatePrivateKey()
+    const wrappingPublic = await cryptfns.wrapping.publicFromPrivate(wrappingPrivate)
+    const kp = await cryptfns.rsa.generateKeyPair()
+    kp.wrappingPublic = wrappingPublic
+    const recipient = ownForkRecipient({ pubkey: 'server-identity', key_type: 'curve25519' }, kp)
+    expect(recipient.wrapping_pubkey).toBe(wrappingPublic)
+    expect(recipient.pubkey).toBe('server-identity')
+  })
+})
 
 describe('fork pipeline', () => {
   it('fork_decrypts_chunks_under_old_key_and_re_encrypts_under_new', async () => {

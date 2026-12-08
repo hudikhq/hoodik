@@ -47,14 +47,18 @@ const email = computed(() => {
 /**
  * Handle various states and redirects to proper pages
  */
-const handle = () => {
+const handle = async () => {
   logger.debug('pin state', state.value)
 
   if (state.value === 'authenticated-secured') {
     login.logout(crypto, false)
     router.push({ name: 'decrypt', replace: true })
   } else if (state.value === 'authenticated') {
-    router.push({ name: 'setup-lock-screen', replace: true })
+    if (await pk.lockScreenAvailable()) {
+      router.push({ name: 'setup-lock-screen', replace: true })
+    } else {
+      router.push({ name: 'files', replace: true })
+    }
   } else if (state.value === 'none') {
     router.push({ name: 'login', replace: true })
   } else {
@@ -68,7 +72,7 @@ const handle = () => {
 const forgetConfirm = ref(false)
 
 const forget = async () => {
-  pk.clearPin()
+  await pk.clearPin()
   router.push({ name: 'login', replace: true })
 }
 
@@ -85,7 +89,13 @@ handle()
         </div>
 
         <div class="text-center mt-10 mb-10">
-          <BaseIcon :path="mdiLock" :size="64" w="w-16" h="h-16" class="text-greeny-500 dark:text-greeny-300" />
+          <BaseIcon
+            :path="mdiLock"
+            :size="64"
+            w="w-16"
+            h="h-16"
+            class="text-greeny-500 dark:text-greeny-300"
+          />
         </div>
 
         <BaseButton :to="{ name: 'decrypt' }" class="float-left" :label="$t('auth.unlock')" />

@@ -241,6 +241,7 @@ mod tests {
             updated_at: ActiveValue::Set(now),
             share_notifications_enabled: ActiveValue::Set(true),
             locale: ActiveValue::NotSet,
+            wrapping_key_binding: ActiveValue::NotSet,
         })
         .exec_without_returning(db)
         .await

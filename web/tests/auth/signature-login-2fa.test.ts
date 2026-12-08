@@ -2,7 +2,18 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 import * as pk from '../../services/auth/pk'
+import { installFakeIndexedDb } from './fakeIndexedDb'
 import { encodeBundle } from '../../services/auth/bundle'
+
+vi.mock('../../services/auth/pinKdf', () => ({
+  derivePinAad: async (pin: string, salt: Uint8Array) => {
+    const pinBytes = new TextEncoder().encode(pin)
+    const buf = new Uint8Array(pinBytes.length + salt.length)
+    buf.set(pinBytes)
+    buf.set(salt, pinBytes.length)
+    return new Uint8Array(await crypto.subtle.digest('SHA-256', buf))
+  }
+}))
 import * as ed25519 from '../../services/cryptfns/ed25519'
 import * as wrapping from '../../services/cryptfns/wrapping'
 
@@ -91,9 +102,10 @@ async function stores() {
 }
 
 describe('signature login — two factor retry', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    installFakeIndexedDb()
     setActivePinia(createPinia())
-    pk.clearPin()
+    await pk.clearPin()
     pk.clearRememberMe()
     signatureBody = null
     captured = []

@@ -18,6 +18,11 @@ export interface User {
   security_version?: number
   key_type?: string
   wrapping_pubkey?: string | null
+  /**
+   * Identity-signed wrapping-key declaration, `v1.<issuedAt>.<wrapAlg>.<signature>`.
+   * Absent when this account has not published one.
+   */
+  wrapping_key_binding?: string | null
 }
 
 export interface Session {
@@ -38,6 +43,11 @@ export interface Credentials {
   token?: string
   privateKey?: string
   remember?: boolean
+  /**
+   * Set only after the person confirms the older sign-in method.
+   * Never sent to the server.
+   */
+  allowLegacyPassword?: boolean
 }
 
 export interface PrivateKeyLogin {

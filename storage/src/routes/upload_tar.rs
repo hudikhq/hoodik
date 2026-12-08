@@ -27,7 +27,7 @@ use fs::{
     MAX_CHUNK_PAYLOAD_BYTES,
 };
 use futures::StreamExt;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 
 use crate::{
@@ -81,6 +81,18 @@ pub(crate) async fn upload_tar(
 
     let remaining_quota = remaining_quota_bytes(&context, &claims).await;
 
+    // What the version already holds, so each entry is checked against the
+    // bytes its declared size allows (see `crate::allowance`).
+    let stored: HashMap<i64, u64> = if versioned {
+        storage
+            .stored_chunk_bytes_v(&file, file.target_version())
+            .await?
+    } else {
+        storage.stored_chunk_bytes(&file).await?
+    }
+    .into_iter()
+    .collect();
+
     let mut file = stream_tar_into_storage(
         body,
         &storage,
@@ -88,6 +100,7 @@ pub(crate) async fn upload_tar(
         target_chunks,
         versioned,
         remaining_quota,
+        stored,
     )
     .await?;
 
@@ -124,7 +137,9 @@ async fn stream_tar_into_storage(
     target_chunks: i64,
     versioned: bool,
     mut remaining_quota: Option<i64>,
+    mut stored: HashMap<i64, u64>,
 ) -> AppResult<AppFile> {
+    let mut stored_total: u64 = stored.values().sum();
     let mut buffer: Vec<u8> = Vec::with_capacity(MAX_BUFFER_BYTES.min(1024 * 1024));
     let mut seen: HashSet<i64> = HashSet::new();
     let mut saw_end = false;
@@ -149,6 +164,16 @@ async fn stream_tar_into_storage(
                             "duplicate_chunk_index_in_tar",
                         ));
                     }
+
+                    // An entry rewriting a stored chunk replaces its bytes.
+                    let len = data.len() as u64;
+                    if len > crate::allowance::chunk_allowance(file) {
+                        return Err(Error::as_validation("chunk", "chunk_exceeds_declared_size"));
+                    }
+                    stored_total = stored_total
+                        .saturating_sub(stored.insert(chunk_index, len).unwrap_or(0))
+                        .saturating_add(len);
+                    crate::allowance::check_total(file, stored_total)?;
 
                     if let Some(ref mut left) = remaining_quota {
                         *left = left.saturating_sub(data.len() as i64);
@@ -192,6 +217,31 @@ async fn stream_tar_into_storage(
 
     if !saw_end {
         return Err(Error::BadRequest("tar_truncated".to_string()));
+    }
+
+    // Requests running in parallel each counted against what was stored
+    // before them. Checked again with everything now in: a request that finds
+    // the version over its allowance takes back out every chunk it wrote, so
+    // whatever stays stored is within the allowance.
+    let after = if versioned {
+        storage
+            .stored_chunk_bytes_v(file, file.target_version())
+            .await?
+    } else {
+        storage.stored_chunk_bytes(file).await?
+    };
+    let total: u64 = after.iter().map(|(_, bytes)| *bytes).sum();
+    if let Err(e) = crate::allowance::check_total(file, total) {
+        for chunk in seen {
+            if versioned {
+                storage
+                    .remove_chunk_v(file, file.target_version(), chunk)
+                    .await?;
+            } else {
+                storage.remove_chunk(file, chunk).await?;
+            }
+        }
+        return Err(e);
     }
 
     Ok(file.clone())
@@ -312,6 +362,36 @@ pub(super) async fn finalize_file(
     file: &AppFile,
     file_id: Uuid,
 ) -> AppResult<AppFile> {
+    // The last word on what the version holds before it is committed, for
+    // every route that finalizes here: parallel requests each checked their
+    // own chunks against what was stored before them, and the direct path
+    // writes to the bucket without passing through this server at all.
+    let versioned = file.use_versioned_layout();
+    let stored = if versioned {
+        storage
+            .stored_chunk_bytes_v(file, file.target_version())
+            .await?
+    } else {
+        storage.stored_chunk_bytes(file).await?
+    };
+    let stored_bytes: u64 = stored.iter().map(|(_, bytes)| *bytes).sum();
+    if let Err(e) = crate::allowance::check_total(file, stored_bytes) {
+        // An honest upload never gets here. Bytes past the allowance are not
+        // kept for a version that will never be committed: they would sit in
+        // storage, charged at the declared size only.
+        for (chunk, _) in stored {
+            if versioned {
+                storage
+                    .remove_chunk_v(file, file.target_version(), chunk)
+                    .await?;
+            } else {
+                storage.remove_chunk(file, chunk).await?;
+            }
+        }
+        evict_file(file_id).await;
+        return Err(e);
+    }
+
     use entity::TransactionTrait;
     let txn = context.db.begin().await?;
     let (mut finished_file, pruned) = Repository::new(&txn)

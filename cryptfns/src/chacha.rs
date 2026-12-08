@@ -19,6 +19,7 @@ pub fn encrypt(key: Vec<u8>, plaintext: Vec<u8>) -> CryptoResult<Vec<u8>> {
 
 /// [`encrypt`] with associated data authenticated alongside the ciphertext.
 pub fn encrypt_aad(key: Vec<u8>, plaintext: Vec<u8>, aad: &[u8]) -> CryptoResult<Vec<u8>> {
+    debug_assert_eq!(key.len(), KEY_LENGTH + NONCE_LENGTH, "split_key_nonce length");
     let (key, nonce) = split_key_nonce(key);
     let key = Key::from_slice(&key);
     let nonce = Nonce::from_slice(&nonce);
@@ -70,7 +71,7 @@ mod test {
     #[test]
     fn test_chacha_encrypt_and_decrypt() {
         let plaintext = b"plaintext message".to_vec();
-        let key = b"very secret key.very secret key.".to_vec();
+        let key = super::generate_key().unwrap();
 
         let encrypted = super::encrypt(key.clone(), plaintext.clone()).unwrap();
 

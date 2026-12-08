@@ -301,7 +301,11 @@
       "twoFactorBody": "This account is protected by two-factor authentication. Enter the current code from your authenticator app.",
       "twoFactorLabel": "Authentication code",
       "twoFactorTitle": "Two-factor code",
-      "withPrivateKey": "Login With Private Key"
+      "withPrivateKey": "Login With Private Key",
+      "legacyConfirm": "This server asks for the old sign-in method, which sends your password to the server. Continue only if your account was created before v2",
+      "legacyContinue": "Continue",
+      "currentMethodOnly": "This account uses the current sign-in method.",
+      "signInStartFailed": "Sign-in could not be started."
     },
     "migration": {
       "failedText": "You're signed in and everything works. We'll try upgrading your account again next time you log in.",
@@ -357,6 +361,7 @@
       "mustConfirmStoredKey": "You must confirm that you have stored your recovery key",
       "passwordRequired": "Password is required",
       "passwordTooWeak": "Password used is too weak",
+      "pinTooShort": "Use at least 6 characters",
       "passwordsDoNotMatch": "Passwords do not match",
       "privateKeyInvalid": "Invalid private key",
       "privateKeyRequired": "Private key is required",

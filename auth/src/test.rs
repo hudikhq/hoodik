@@ -48,6 +48,7 @@ async fn seed_legacy_user(lib: &Auth<'_>, email: &str, password: &str) -> users:
         updated_at: ActiveValue::Set(now),
         share_notifications_enabled: ActiveValue::Set(true),
         locale: ActiveValue::NotSet,
+        wrapping_key_binding: ActiveValue::NotSet,
     })
     .await
     .unwrap()

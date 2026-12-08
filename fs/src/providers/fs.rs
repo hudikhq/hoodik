@@ -707,6 +707,70 @@ impl FsProviderContract for FsProvider<'_> {
         Ok(total)
     }
 
+    async fn stored_chunk_bytes<T: IntoFilename>(&self, filename: &T) -> AppResult<Vec<(i64, u64)>> {
+        let filename = filename.filename()?;
+        let chunks = self.get_uploaded_chunks(&filename).await?;
+        let mut out = Vec::with_capacity(chunks.len());
+        for chunk in chunks {
+            let path = self.full_path(&filename.clone().with_chunk(chunk));
+            match tokio::fs::metadata(&path).await {
+                Ok(m) => out.push((chunk, m.len())),
+                // Removed between the listing and this lookup: nothing to count.
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(Error::from(e)),
+            }
+        }
+        Ok(out)
+    }
+
+    async fn stored_chunk_bytes_v<T: IntoFilename>(
+        &self,
+        filename: &T,
+        version: i32,
+    ) -> AppResult<Vec<(i64, u64)>> {
+        let filename = filename.filename()?;
+        if self.should_use_legacy(&filename, version).await {
+            return self.stored_chunk_bytes(&filename).await;
+        }
+        let chunks = self.list_versioned_chunks(&filename, version).await?;
+        let mut out = Vec::with_capacity(chunks.len());
+        for chunk in chunks {
+            let path = self.versioned_chunk_path(&filename, version, chunk);
+            match tokio::fs::metadata(&path).await {
+                Ok(m) => out.push((chunk, m.len())),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(Error::from(e)),
+            }
+        }
+        Ok(out)
+    }
+
+    async fn remove_chunk<T: IntoFilename>(&self, filename: &T, chunk: i64) -> AppResult<()> {
+        let path = self.full_path(&filename.filename()?.with_chunk(chunk));
+        match remove_file(path).await {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(Error::from(e)),
+        }
+    }
+
+    async fn remove_chunk_v<T: IntoFilename>(
+        &self,
+        filename: &T,
+        version: i32,
+        chunk: i64,
+    ) -> AppResult<()> {
+        let filename = filename.filename()?;
+        if self.should_use_legacy(&filename, version).await {
+            return self.remove_chunk(&filename, chunk).await;
+        }
+        match remove_file(self.versioned_chunk_path(&filename, version, chunk)).await {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(Error::from(e)),
+        }
+    }
+
     async fn purge_version<T: IntoFilename>(
         &self,
         filename: &T,
@@ -809,6 +873,41 @@ mod tests {
 
         let missing = FsProvider::new("/no/such/hoodik/data/dir");
         assert!(missing.health_check().await.is_err());
+    }
+
+    /// The stored length of every chunk, per version and through the v1
+    /// legacy fallback, and removing one chunk leaves the others.
+    #[tokio::test]
+    async fn stored_chunk_bytes_and_remove_chunk() {
+        let dir = tempdir().unwrap();
+        let provider = FsProvider::new(dir.path().to_str().unwrap());
+        let filename = Filename::new("bytes-uuid");
+
+        provider.push_v(&filename, 2, 0, b"hello").await.unwrap();
+        provider.push_v(&filename, 2, 1, b"!").await.unwrap();
+        assert_eq!(
+            provider.stored_chunk_bytes_v(&filename, 2).await.unwrap(),
+            vec![(0, 5), (1, 1)]
+        );
+        provider.remove_chunk_v(&filename, 2, 0).await.unwrap();
+        provider.remove_chunk_v(&filename, 2, 7).await.unwrap();
+        assert_eq!(
+            provider.stored_chunk_bytes_v(&filename, 2).await.unwrap(),
+            vec![(1, 1)]
+        );
+
+        let legacy = Filename::new("bytes-legacy-uuid").with_timestamp(1234567890);
+        provider.push(&legacy, 0, b"old").await.unwrap();
+        provider.push(&legacy, 1, b"older").await.unwrap();
+        assert_eq!(
+            provider.stored_chunk_bytes_v(&legacy, 1).await.unwrap(),
+            vec![(0, 3), (1, 5)]
+        );
+        provider.remove_chunk_v(&legacy, 1, 1).await.unwrap();
+        assert_eq!(
+            provider.stored_chunk_bytes(&legacy).await.unwrap(),
+            vec![(0, 3)]
+        );
     }
 
     /// A versioned write+read round-trip lands chunks under `{uuid}/v{N}/`

@@ -1,5 +1,5 @@
 use crate::error::Result;
-use crate::types::{Auth, ChunkResponse, ChunkTarget, FileHashes};
+use crate::types::{Auth, ChunkResponse, ChunkTarget, KeyedHashes};
 
 /// Platform-agnostic HTTP client for upload/download chunk requests.
 pub trait HttpClient {
@@ -82,12 +82,13 @@ pub trait HttpClient {
         file_id: &str,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + '_>>;
 
-    /// Send computed file hashes to the server after upload completes.
+    /// Send the keyed content digest to the server after upload completes.
+    /// Implementations must send exactly what they are given.
     fn update_hashes(
         &self,
         auth: &Auth,
         file_id: &str,
-        hashes: &FileHashes,
+        hashes: &KeyedHashes,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + '_>>;
 }
 

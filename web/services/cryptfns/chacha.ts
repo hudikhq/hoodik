@@ -48,19 +48,6 @@ export async function generateKey(): Promise<Key> {
 }
 
 /**
- * Randomly generate a Uint8Array of the selected length
- */
-export function generateRandomUint8Array(length: number): Uint8Array {
-  const key = new Uint8Array(length)
-
-  for (let i = 0; i < key.length; i++) {
-    key.set([Math.floor(Math.random() * 256)], i)
-  }
-
-  return key
-}
-
-/**
  * Concat multiple uint8Arrays together
  */
 export function concatUint8Array(...arrays: Uint8Array[]): Uint8Array {

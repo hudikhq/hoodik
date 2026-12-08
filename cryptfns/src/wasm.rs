@@ -796,3 +796,56 @@ pub fn entries_encode_v1(
 
     asn1::encode_entries_v1(&entries).ok()
 }
+
+/// Stretch `password` with the current Argon2id parameters.
+/// `out_len` is the number of bytes to return.
+#[wasm_bindgen]
+pub fn argon2id_derive(password: &str, salt: Vec<u8>, out_len: u32) -> Option<Vec<u8>> {
+    crate::utils::set_panic_hook();
+    crate::opaque::argon2id_derive(password.as_bytes(), &salt, out_len as usize).ok()
+}
+
+/// Sign a wrapping-key declaration with the identity private key.
+/// Returns the standard-base64 signature.
+#[wasm_bindgen]
+pub fn key_binding_sign(
+    user_id: Vec<u8>,
+    identity_key_pem: String,
+    wrapping_key_pem: String,
+    wrap_alg: String,
+    issued_at: i64,
+    identity_private_key: String,
+) -> Option<String> {
+    crate::utils::set_panic_hook();
+    crate::binding::sign_binding(
+        &user_id,
+        &identity_key_pem,
+        &wrapping_key_pem,
+        &wrap_alg,
+        issued_at,
+        &identity_private_key,
+    )
+    .ok()
+}
+
+/// Verify a wrapping-key declaration reconstructed from the user row.
+#[wasm_bindgen]
+pub fn key_binding_verify(
+    user_id: Vec<u8>,
+    identity_key_pem: String,
+    wrapping_key_pem: String,
+    wrap_alg: String,
+    issued_at: i64,
+    signature: String,
+) -> bool {
+    crate::utils::set_panic_hook();
+    crate::binding::verify_binding(
+        &user_id,
+        &identity_key_pem,
+        &wrapping_key_pem,
+        &wrap_alg,
+        issued_at,
+        &signature,
+    )
+    .is_ok()
+}

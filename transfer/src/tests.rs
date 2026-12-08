@@ -7,7 +7,7 @@ use crate::checksum;
 use crate::config::{UploadHashOptions, CHUNK_SIZE_BYTES, MAX_UPLOAD_RETRIES};
 use crate::error::{Error, HttpError, Result};
 use crate::platform::{DataSource, HttpClient, ProgressReporter};
-use crate::types::{Auth, ChunkResponse, ChunkTarget, DownloadSource, FileHashes};
+use crate::types::{Auth, ChunkResponse, ChunkTarget, DownloadSource, KeyedHashes};
 use crate::upload::compute_chunk_count;
 
 fn test_auth() -> Auth {
@@ -59,7 +59,7 @@ struct MockHttpClient {
     stored_chunks: RefCell<HashMap<u64, Vec<u8>>>,
     upload_call_count: Cell<u64>,
     scripted_download_responses: RefCell<std::collections::VecDeque<Result<Vec<u8>>>>,
-    received_hashes: RefCell<Option<FileHashes>>,
+    received_hashes: RefCell<Option<KeyedHashes>>,
     scripted_upload_tar_responses: RefCell<std::collections::VecDeque<Result<ChunkResponse>>>,
     last_upload_tar_body: RefCell<Option<Vec<u8>>>,
     requested_urls: RefCell<Vec<String>>,
@@ -318,7 +318,7 @@ impl HttpClient for MockHttpClient {
         &self,
         _auth: &Auth,
         _file_id: &str,
-        hashes: &FileHashes,
+        hashes: &KeyedHashes,
     ) -> Pin<Box<dyn std::future::Future<Output = Result<()>> + '_>> {
         *self.received_hashes.borrow_mut() = Some(hashes.clone());
         Box::pin(async { Ok(()) })
@@ -2126,4 +2126,53 @@ async fn upload_starts_sending_while_later_chunks_are_still_encrypted() {
     assert_eq!(http.upload_count(), chunks);
     // Chunk 0 must already be on the wire when chunk 1 is read, and so on.
     assert_eq!(*source.uploads_seen_at_read.borrow(), vec![0, 1, 2]);
+}
+
+/// An inline upload submits the keyed content digest, not the bare sha256.
+#[tokio::test(flavor = "current_thread")]
+async fn inline_hash_submission_never_carries_a_bare_digest() {
+    let data = b"inline upload sample".to_vec();
+    let bare = sha256_hex(&data);
+    let source = MockDataSource::new(data);
+    let http = MockHttpClient::new();
+    let progress = MockProgressReporter::new();
+
+    crate::upload::upload_file(
+        &http,
+        &source,
+        &progress,
+        &test_auth(),
+        "f1",
+        &test_key(),
+        &[],
+        UploadHashOptions::default(),
+        None,
+        cryptfns::cipher::DEFAULT,
+        None,
+    )
+    .await
+    .unwrap();
+
+    let sent = http
+        .received_hashes
+        .borrow()
+        .clone()
+        .expect("hashes submitted");
+    assert_ne!(sent.sha256, bare, "the bare sha256 reached the server");
+    // What is sent is exactly what the web client stores for the same file:
+    // the digest tagged under the file's search key.
+    let search_key = cryptfns::search::file_key(&test_key()).unwrap();
+    let keyed = cryptfns::search::tag(&search_key, &bare).unwrap();
+    assert_eq!(sent.sha256, keyed);
+    assert_eq!(sent.search_tokens_file, vec![format!("{keyed}:1")]);
+    let body = serde_json::to_string(&sent).unwrap();
+    assert!(
+        !body.contains(&bare),
+        "the bare digest must not appear anywhere in the body"
+    );
+}
+
+fn sha256_hex(data: &[u8]) -> String {
+    use sha2::Digest;
+    hex::encode(sha2::Sha256::digest(data))
 }

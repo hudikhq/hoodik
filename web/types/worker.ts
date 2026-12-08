@@ -106,4 +106,6 @@ export type DownloadProgressResponseMessage = {
 export type DownloadCompletedResponseMessage = {
   transferableFile: AppFile
   blob: Blob
+  /** Lowercase hex SHA-256 of the decrypted plaintext. */
+  contentSha256?: string
 }

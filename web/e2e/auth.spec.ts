@@ -7,10 +7,33 @@ import {
   loginAsUser,
   loginWithTwoFactor,
   loginWithPrivateKey,
-  logout,
+  logout
 } from './helpers/auth'
 
 test.describe('Registration', () => {
+  test('publishes a wrapping key declaration on registration and keeps it on the next login', async ({
+    page
+  }) => {
+    const posts: string[] = []
+    page.on('response', (response) => {
+      if (
+        response.request().method() === 'POST' &&
+        response.url().includes('/api/auth/wrapping-key-binding')
+      ) {
+        posts.push(`${response.status()}`)
+      }
+    })
+
+    const email = randomEmail()
+    const password = randomPassword()
+    await createUser(page, email, password)
+    expect(posts).toEqual(['200'])
+
+    await logout(page)
+    await loginAsUser(page, email, password)
+    expect(posts).toEqual(['200'])
+  })
+
   test('can register a new user (skip 2FA) and land on the file browser', async ({ page }) => {
     const email = randomEmail()
     const password = randomPassword()
@@ -63,6 +86,80 @@ test.describe('Login', () => {
 
     await loginWithPrivateKey(page, privateKey)
     await expect(page).toHaveURL(/\/$/)
+  })
+
+  test('asks before sending a password when the server requests the older method', async ({
+    page
+  }) => {
+    const email = randomEmail()
+    const password = randomPassword()
+    await createUser(page, email, password)
+    await logout(page)
+    await page.evaluate(() => localStorage.removeItem('hoodik.opaqueAccounts'))
+
+    await page.route('**/api/auth/login/start', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ method: 'password' })
+      })
+    )
+
+    let loginPosts = 0
+    page.on('request', (req) => {
+      const path = new URL(req.url()).pathname
+      if (req.method() === 'POST' && path === '/api/auth/login') loginPosts += 1
+    })
+
+    await page.goto('/auth/login')
+    await page.locator('#email').fill(email)
+    await page.locator('#password').fill(password)
+    await page.getByRole('button', { name: 'Login', exact: true }).click()
+
+    await expect(page.getByTestId('login-legacy-confirm')).toBeVisible()
+    await expect(page.getByTestId('login-legacy-confirm')).toContainText(
+      'This server asks for the old sign-in method, which sends your password to the server. Continue only if your account was created before v2'
+    )
+    expect(loginPosts).toBe(0)
+
+    const loginReq = page.waitForRequest(
+      (req) => req.method() === 'POST' && new URL(req.url()).pathname === '/api/auth/login'
+    )
+    await page.getByTestId('login-legacy-continue').click()
+    await loginReq
+    expect(loginPosts).toBe(1)
+  })
+
+  test('a remembered account does not send a password when the older method is requested', async ({
+    page
+  }) => {
+    const email = randomEmail()
+    const password = randomPassword()
+    await createUser(page, email, password)
+    await logout(page)
+
+    await page.route('**/api/auth/login/start', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ method: 'password' })
+      })
+    )
+
+    let loginPosts = 0
+    page.on('request', (req) => {
+      const path = new URL(req.url()).pathname
+      if (req.method() === 'POST' && path === '/api/auth/login') loginPosts += 1
+    })
+
+    await page.goto('/auth/login')
+    await page.locator('#email').fill(email)
+    await page.locator('#password').fill(password)
+    await page.getByRole('button', { name: 'Login', exact: true }).click()
+
+    await expect(page.getByText('This account uses the current sign-in method.')).toBeVisible()
+    await expect(page.getByTestId('login-legacy-confirm')).toHaveCount(0)
+    expect(loginPosts).toBe(0)
   })
 
   test('can log in with a recovery key when 2FA is enabled', async ({ page }) => {
@@ -152,12 +249,25 @@ test.describe('Lock screen', () => {
     // First visit to the lock route without a stored pin walks through setup
     await page.locator('nav a[href*="/auth/pin/lock"]').click()
     await page.waitForURL('**/auth/pin/setup-lock-screen')
-    await page.locator('#password').fill('1234')
-    await page.locator('#confirm_password').fill('1234')
+    await page.locator('#password').fill('12345')
+    await page.locator('#confirm_password').fill('12345')
+    await page.getByRole('button', { name: 'Encrypt and store' }).click()
+    await expect(page.getByText('Use at least 6 characters')).toBeVisible()
+    await expect(page).toHaveURL(/setup-lock-screen/)
+
+    await page.locator('#password').fill('123456')
+    await page.locator('#confirm_password').fill('123456')
     await page.getByRole('button', { name: 'Encrypt and store' }).click()
     await page.waitForURL('**/')
 
-    // A fresh load with a stored pin lands on the lock screen
+    // A fresh load with a stored pin lands on the lock screen, and the pin opens it.
+    await page.goto('/auth/pin/lock')
+    await page.getByRole('link', { name: 'Unlock' }).click()
+    await page.waitForURL('**/auth/decrypt')
+    await page.locator('#password').fill('123456')
+    await page.getByRole('button', { name: 'Unlock' }).click()
+    await page.waitForURL('**/')
+
     await page.goto('/auth/pin/lock')
     await page.getByRole('button', { name: 'Forget account' }).click()
 

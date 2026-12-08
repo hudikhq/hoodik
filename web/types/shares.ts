@@ -28,6 +28,11 @@ export interface DiscoveredUser {
   key_type?: string
   /** X25519 SPKI PEM for curve25519 accounts; `null` for RSA accounts. */
   wrapping_pubkey?: string | null
+  /**
+   * Identity-signed wrapping-key declaration. Absent when the account has
+   * not published one. A missing value is not an error.
+   */
+  wrapping_key_binding?: string | null
 }
 
 export interface ShareEntryInput {
@@ -130,6 +135,10 @@ export interface IncomingShare {
   owner_id: string
   owner_email: string
   owner_pubkey: string
+  owner_key_type?: string
+  owner_wrapping_pubkey?: string | null
+  /** See {@link DiscoveredUser.wrapping_key_binding}. */
+  owner_wrapping_key_binding?: string | null
   owner_pubkey_fingerprint: string
   shared_by_user_id: string | null
   shared_by_email: string | null
@@ -223,6 +232,8 @@ export interface AuditUserRef {
   /** `"rsa"` (assumed when absent) or `"curve25519"` — see {@link DiscoveredUser}. */
   key_type?: string
   wrapping_pubkey?: string | null
+  /** See {@link DiscoveredUser.wrapping_key_binding}. */
+  wrapping_key_binding?: string | null
   key_transition?: KeyTransitionRef
 }
 
@@ -274,6 +285,8 @@ export interface FolderMember {
   /** `"rsa"` (assumed when absent) or `"curve25519"` — see {@link DiscoveredUser}. */
   key_type?: string
   wrapping_pubkey?: string | null
+  /** See {@link DiscoveredUser.wrapping_key_binding}. */
+  wrapping_key_binding?: string | null
   share_role: ShareRole
   is_owner: boolean
   added_at: number | null
@@ -433,6 +446,8 @@ export interface GroupMemberWithKey {
   /** `"rsa"` (assumed when absent) or `"curve25519"` — see {@link DiscoveredUser}. */
   key_type?: string
   wrapping_pubkey?: string | null
+  /** See {@link DiscoveredUser.wrapping_key_binding}. */
+  wrapping_key_binding?: string | null
   group_role: GroupRole | 'owner'
 }
 

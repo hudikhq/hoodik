@@ -15,6 +15,11 @@ import type { ErrorResponse } from '!/api'
 import type { Credentials } from 'types'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import { humanizeError } from '!/index'
+import {
+  LegacySignInRequired,
+  OpaqueAccountRefused,
+  SignInStartFailed
+} from '!/auth/opaqueAccounts'
 
 const login = store()
 const register = registerStore()
@@ -48,8 +53,23 @@ const isBadCode = (err: unknown) =>
  * again from the start — which means keeping the password until it succeeds.
  */
 const pending = ref<Credentials | null>(null)
+const legacyPrompt = ref<Credentials | null>(null)
 
 const forget = () => (pending.value = null)
+
+const reportAuthError = (err: unknown) => {
+  if (err instanceof OpaqueAccountRefused) {
+    authenticationError.value = t('auth.login.currentMethodOnly')
+    return
+  }
+  if (err instanceof SignInStartFailed) {
+    authenticationError.value = t('auth.login.signInStartFailed')
+    return
+  }
+  const error = err as ErrorResponse<unknown>
+  if (config.value) config.value.initialErrors = error.validation || {}
+  authenticationError.value = humanizeError(err)
+}
 
 onUnmounted(forget)
 
@@ -77,15 +97,18 @@ const init = () => {
         await login.withCredentials(crypto, values)
         finish()
       } catch (err) {
+        if (err instanceof LegacySignInRequired) {
+          legacyPrompt.value = { ...values }
+          authenticationError.value = null
+          return
+        }
         if (isTfaPrompt(err)) {
           pending.value = { ...values }
           initToken()
           return
         }
 
-        const error = err as ErrorResponse<unknown>
-        config.value.initialErrors = error.validation || {}
-        authenticationError.value = humanizeError(err)
+        reportAuthError(err)
       }
     }
   }
@@ -105,7 +128,13 @@ const initToken = () => {
         await login.withCredentials(crypto, { ...pending.value, token })
         finish()
       } catch (err) {
-        authenticationError.value = humanizeError(err)
+        if (err instanceof OpaqueAccountRefused) {
+          authenticationError.value = t('auth.login.currentMethodOnly')
+        } else if (err instanceof SignInStartFailed) {
+          authenticationError.value = t('auth.login.signInStartFailed')
+        } else {
+          authenticationError.value = humanizeError(err)
+        }
         codeField.value?.clear()
 
         // Anything other than a bad code means the credentials themselves no
@@ -123,6 +152,29 @@ const back = () => {
   forget()
   tokenConfig.value = undefined
   authenticationError.value = null
+}
+
+const cancelLegacy = () => {
+  legacyPrompt.value = null
+  authenticationError.value = null
+}
+
+const continueLegacy = async () => {
+  if (!legacyPrompt.value) return
+  const values: Credentials = { ...legacyPrompt.value, allowLegacyPassword: true }
+  legacyPrompt.value = null
+  authenticationError.value = null
+  try {
+    await login.withCredentials(crypto, values)
+    finish()
+  } catch (err) {
+    if (isTfaPrompt(err)) {
+      pending.value = values
+      initToken()
+      return
+    }
+    reportAuthError(err)
+  }
 }
 
 init()
@@ -167,7 +219,30 @@ init()
 
         <template v-else>
           <h1 class="text-2xl text-brownish-700 dark:text-white">{{ $t('auth.login.title') }}</h1>
-          <AppForm v-if="config" :config="config" class="mt-8 space-y-6" v-slot="{ form }">
+          <div v-if="legacyPrompt" class="mt-8 space-y-6" data-testid="login-legacy-confirm">
+            <p class="text-sm text-brownish-700 dark:text-brownish-50">
+              {{ $t('auth.login.legacyConfirm') }}
+            </p>
+            <BaseButton
+              color="info"
+              :label="$t('auth.login.legacyContinue')"
+              data-testid="login-legacy-continue"
+              @click="continueLegacy"
+            />
+            <BaseButton
+              color="light"
+              :label="$t('common.cancel')"
+              class="float-right"
+              @click="cancelLegacy"
+            />
+          </div>
+          <AppForm
+            v-if="config"
+            v-show="!legacyPrompt"
+            :config="config"
+            class="mt-8 space-y-6"
+            v-slot="{ form }"
+          >
             <AppField
               :form="form"
               :label="$t('auth.yourEmail')"

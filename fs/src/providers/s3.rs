@@ -598,6 +598,60 @@ impl FsProviderContract for S3Provider {
         ))
     }
 
+    async fn stored_chunk_bytes<T: IntoFilename>(
+        &self,
+        filename: &T,
+    ) -> AppResult<Vec<(i64, u64)>> {
+        let prefix = self.chunk_prefix(&filename.filename()?);
+        let mut out = Vec::new();
+        let objects = self.list_objects(&prefix).await?;
+        for object in objects {
+            out.push((Self::parse_chunk_index(&object.key)?, object.size));
+        }
+        out.sort_unstable();
+        Ok(out)
+    }
+
+    async fn remove_chunk<T: IntoFilename>(&self, filename: &T, chunk: i64) -> AppResult<()> {
+        let key = self.object_key(&filename.filename()?.with_chunk(chunk));
+        bulk_delete::delete_keys(&self.bucket, vec![key]).await
+    }
+
+    async fn remove_chunk_v<T: IntoFilename>(
+        &self,
+        filename: &T,
+        version: i32,
+        chunk: i64,
+    ) -> AppResult<()> {
+        let filename = filename.filename()?;
+        if self.should_use_legacy(&filename, version).await? {
+            return self.remove_chunk(&filename, chunk).await;
+        }
+        let key = self.versioned_chunk_key(&filename, version, chunk);
+        bulk_delete::delete_keys(&self.bucket, vec![key]).await
+    }
+
+    async fn stored_chunk_bytes_v<T: IntoFilename>(
+        &self,
+        filename: &T,
+        version: i32,
+    ) -> AppResult<Vec<(i64, u64)>> {
+        let filename = filename.filename()?;
+        if self.should_use_legacy(&filename, version).await? {
+            return self.stored_chunk_bytes(&filename).await;
+        }
+        let prefix = self.version_prefix(&filename, version);
+        let mut out = Vec::new();
+        let objects = self.list_objects(&prefix).await?;
+        for o in objects {
+            if o.key.ends_with(".chunk") {
+                out.push((Self::parse_versioned_chunk_index(&o.key)?, o.size));
+            }
+        }
+        out.sort_unstable();
+        Ok(out)
+    }
+
     async fn purge_version<T: IntoFilename>(&self, filename: &T, version: i32) -> AppResult<()> {
         let filename = filename.filename()?;
 

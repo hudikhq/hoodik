@@ -5,6 +5,7 @@ import {
   aes_decrypt
 } from './node_modules/transfer/transfer.js'
 import { buildDownloader } from '!/storage/download/downloader'
+import { IncrementalSha256 } from '!/storage/download/sha256Hex'
 // @ts-ignore — resolved by the wasm plugin; carries the module's linear memory.
 import { memory as wasmMemory } from './node_modules/transfer/transfer_bg.wasm'
 import * as logger from '!/logger'
@@ -310,6 +311,7 @@ async function handleDownloadFile(
     // never returned once grown — and the JS heap. The final Blob below
     // only references the parts.
     const parts: Blob[] = []
+    const digest = new IncrementalSha256()
     await downloader.downloadStreaming(
       (progressJson: string) => {
         const progress = JSON.parse(progressJson)
@@ -343,7 +345,10 @@ async function handleDownloadFile(
         }
       },
       (fileId: string) => self.canceled?.download?.includes(fileId) ?? false,
-      (chunk: Uint8Array) => parts.push(new Blob([chunk]))
+      (chunk: Uint8Array) => {
+        digest.update(chunk)
+        parts.push(new Blob([chunk]))
+      }
     )
     downloader.free()
     downloader = undefined
@@ -360,7 +365,8 @@ async function handleDownloadFile(
       type: 'download-completed',
       response: {
         transferableFile,
-        blob
+        blob,
+        contentSha256: digest.hex()
       } as DownloadCompletedResponseMessage
     })
   } catch (err) {

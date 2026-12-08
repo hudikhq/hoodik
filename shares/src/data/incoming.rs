@@ -60,6 +60,10 @@ pub struct IncomingShare {
     pub owner_pubkey: String,
     pub owner_key_type: String,
     pub owner_wrapping_pubkey: Option<String>,
+    /// Identity-signed wrapping-key declaration for the owner. Absent when
+    /// the account has not published one. A missing value is not an error.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_wrapping_key_binding: Option<String>,
     pub owner_pubkey_fingerprint: String,
     pub shared_by_user_id: Option<Uuid>,
     pub shared_by_email: Option<String>,
@@ -109,6 +113,7 @@ impl FromQueryResult for IncomingShare {
             owner_pubkey: owner.pubkey,
             owner_key_type: owner.key_type,
             owner_wrapping_pubkey: owner.wrapping_pubkey,
+            owner_wrapping_key_binding: owner.wrapping_key_binding,
             owner_pubkey_fingerprint: owner.fingerprint,
             shared_by_user_id: row.shared_by_user_id,
             shared_by_email,

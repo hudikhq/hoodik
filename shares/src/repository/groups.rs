@@ -410,6 +410,7 @@ impl Repository<'_> {
                 pubkey: owner.pubkey.clone(),
                 key_type: owner.key_type.clone(),
                 wrapping_pubkey: owner.wrapping_pubkey.clone(),
+                wrapping_key_binding: owner.wrapping_key_binding.clone(),
                 fingerprint: owner.fingerprint.clone(),
                 group_role: "owner".to_string(),
             });
@@ -422,6 +423,7 @@ impl Repository<'_> {
                     pubkey: user.pubkey.clone(),
                     key_type: user.key_type.clone(),
                     wrapping_pubkey: user.wrapping_pubkey.clone(),
+                    wrapping_key_binding: user.wrapping_key_binding.clone(),
                     fingerprint: user.fingerprint.clone(),
                     group_role: row.role,
                 });

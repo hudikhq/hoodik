@@ -9,6 +9,8 @@ import * as logger from '!/logger'
 import { isStrongPassword } from '@/utils/password'
 import { notify } from '@kyvg/vue3-notification'
 import { useI18n } from 'vue-i18n'
+import BaseButton from '@/components/ui/BaseButton.vue'
+import { legacyPasswordDecision } from '!/auth/opaqueAccounts'
 
 const props = defineProps<{
   keypair?: KeyPair
@@ -20,6 +22,7 @@ const { t } = useI18n()
 
 const config = ref()
 const changePasswordError = ref<string | null>(null)
+const pendingLegacy = ref<UnsecureChangePassword | null>(null)
 
 // v2 accounts authenticate the change through their session + in-memory keys,
 // so the legacy proof inputs are hidden. Not available in forgot-password mode
@@ -75,7 +78,14 @@ const init = () => {
         if (isCurve.value) {
           await changePasswordV2(props.keypair as KeyPair, values.password, values.token)
         } else {
-          await changePassword(values)
+          const email = (values.email || props.email || '').trim()
+          if (legacyPasswordDecision(email, false) === 'refuse') {
+            changePasswordError.value = t('auth.login.currentMethodOnly')
+            return
+          }
+          pendingLegacy.value = { ...values }
+          changePasswordError.value = null
+          return
         }
         ctx.resetForm()
 
@@ -90,6 +100,30 @@ const init = () => {
         }
       }
     }
+  }
+}
+
+const cancelLegacyChange = () => {
+  pendingLegacy.value = null
+  changePasswordError.value = null
+}
+
+const confirmLegacyChange = async () => {
+  const values = pendingLegacy.value
+  if (!values) return
+  const email = (values.email || props.email || '').trim()
+  if (legacyPasswordDecision(email, true) !== 'send') {
+    changePasswordError.value = t('auth.login.currentMethodOnly')
+    pendingLegacy.value = null
+    return
+  }
+  try {
+    await changePassword(values)
+    pendingLegacy.value = null
+    notify(t('account.changePassword.success'))
+  } catch (err) {
+    const error = err as ErrorResponse<unknown>
+    changePasswordError.value = error.description || error.message
   }
 }
 
@@ -160,11 +194,29 @@ init()
       />
     </div>
 
+    <div v-if="pendingLegacy" class="space-y-3" data-testid="change-password-legacy">
+      <p class="text-sm text-brownish-700 dark:text-brownish-50">
+        {{ $t('auth.login.legacyConfirm') }}
+      </p>
+      <BaseButton
+        color="info"
+        :label="$t('auth.login.legacyContinue')"
+        data-testid="change-password-legacy-continue"
+        @click="confirmLegacyChange"
+      />
+      <BaseButton
+        color="light"
+        :label="$t('common.cancel')"
+        class="float-right"
+        @click="cancelLegacyChange"
+      />
+    </div>
+
     <p v-if="changePasswordError" class="text-sm text-redish-400 dark:text-redish-100">
       {{ changePasswordError }}
     </p>
 
-    <AppButton color="info" :form="form" type="submit">{{
+    <AppButton v-show="!pendingLegacy" color="info" :form="form" type="submit">{{
       $t('account.changePassword.submit')
     }}</AppButton>
   </AppForm>

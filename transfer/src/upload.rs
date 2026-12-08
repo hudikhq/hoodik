@@ -5,7 +5,7 @@ use crate::config::{
 };
 use crate::error::{Error, HttpError, Result};
 use crate::platform::{DataSource, HttpClient, ProgressReporter};
-use crate::types::{Auth, FileHashes};
+use crate::types::{Auth, FileHashes, KeyedHashes};
 use crate::upload_trace;
 use digest::Digest;
 use futures::future::{FutureExt, LocalBoxFuture};
@@ -309,12 +309,18 @@ pub async fn upload_file(
         hashes.blake2b.is_some(),
     ));
 
-    // In inline mode the Rust side has all the hashes and submits them to the server.
-    // In offload mode the host (e.g. sw.ts) is responsible for submitting hashes after the
-    // hash-worker finalises — so we skip the PUT here.
+    // In inline mode the Rust side submits the sha256 keyed under the file's
+    // search key. The other digests stay local. In offload mode the host
+    // (e.g. sw.ts) submits the keyed digest after the hash-worker finalises,
+    // so we skip the PUT here.
     if hash_options.inline_sha256 {
-        if let Err(e) = http.update_hashes(auth, file_id, &hashes).await {
-            progress.on_error(file_id, &format!("Failed to update hashes: {e}"));
+        match KeyedHashes::from_sha256(encryption_key, &hashes.sha256) {
+            Ok(keyed) => {
+                if let Err(e) = http.update_hashes(auth, file_id, &keyed).await {
+                    progress.on_error(file_id, &format!("Failed to update hashes: {e}"));
+                }
+            }
+            Err(e) => progress.on_error(file_id, &format!("Failed to key the content digest: {e}")),
         }
     }
     progress.on_complete(file_id);

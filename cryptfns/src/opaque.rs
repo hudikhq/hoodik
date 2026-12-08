@@ -74,6 +74,32 @@ fn ksf() -> CryptoResult<Argon2<'static>> {
     build_argon2(p.m_cost, p.t_cost, p.p_cost)
 }
 
+/// Stretch a passphrase with the current Argon2id parameters.
+/// Callers use the output as associated data. It is not an encryption key.
+pub fn argon2id_derive(password: &[u8], salt: &[u8], out_len: usize) -> CryptoResult<Vec<u8>> {
+    let params = current_ksf_params();
+    argon2id_derive_with(password, salt, out_len, params.m_cost, params.t_cost, params.p_cost)
+}
+
+pub(crate) fn argon2id_derive_with(
+    password: &[u8],
+    salt: &[u8],
+    out_len: usize,
+    m_cost: u32,
+    t_cost: u32,
+    p_cost: u32,
+) -> CryptoResult<Vec<u8>> {
+    if out_len == 0 || out_len > 128 {
+        return Err(Error::InvalidLength("argon2 output"));
+    }
+    let argon = build_argon2(m_cost, t_cost, p_cost)?;
+    let mut out = vec![0u8; out_len];
+    argon
+        .hash_password_into(password, salt, &mut out)
+        .map_err(|e| Error::KeyEncoding(format!("argon2: {e}")))?;
+    Ok(out)
+}
+
 /// Build the KSF for a user's stored parameters. The `fast-test-kdf` build
 /// ignores them and always uses the cheap current KSF, so the e2e client stays
 /// cheap regardless of what a server returned; only real builds honour them.
@@ -446,6 +472,19 @@ mod tests {
                 232, 44, 143, 62, 19, 80, 182, 219, 103, 108, 252, 3, 135, 152, 24,
             ]
         );
+    }
+
+    #[test]
+    fn argon2id_derive_tracks_pin_and_salt() {
+        let a = super::argon2id_derive_with(b"123456", &[7u8; 16], 32, 8, 1, 1).unwrap();
+        let b = super::argon2id_derive_with(b"123457", &[7u8; 16], 32, 8, 1, 1).unwrap();
+        let c = super::argon2id_derive_with(b"123456", &[8u8; 16], 32, 8, 1, 1).unwrap();
+        let again = super::argon2id_derive_with(b"123456", &[7u8; 16], 32, 8, 1, 1).unwrap();
+        assert_eq!(a.len(), 32);
+        assert_ne!(a, b);
+        assert_ne!(a, c);
+        assert_eq!(a, again);
+        assert!(super::argon2id_derive_with(b"123456", &[7u8; 16], 0, 8, 1, 1).is_err());
     }
 
     #[cfg(feature = "fast-test-kdf")]

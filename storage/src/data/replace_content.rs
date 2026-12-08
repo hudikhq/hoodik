@@ -74,6 +74,12 @@ impl Validation for ReplaceContent {
                     if v <= 0 {
                         error.add("min:1")
                     }
+                    // Same bound as on create, see `crate::allowance`.
+                    if let Some(size) = obj.size {
+                        if !crate::allowance::chunks_fit_size(size, v) {
+                            error.add("max_chunks_for_size")
+                        }
+                    }
                 }
             }),
         ]

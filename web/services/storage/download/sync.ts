@@ -1,7 +1,9 @@
 import Api from '../../api'
 import * as logger from '!/logger'
+import { checkDownloadedDigest } from './contentDigest'
 import { evictChunkUrls, fileChunkUrls } from './direct'
 import { buildDownloader, type DownloadSpec } from './downloader'
+import { IncrementalSha256, sha256Hex } from './sha256Hex'
 import { downloadBytesInWorker, downloadWorkerReady } from './worker'
 
 import type { DownloadProgressFunction, AppFile } from '../../../types'
@@ -105,12 +107,21 @@ export async function downloadAndDecrypt(
   // Byte progress only exists on the local route; the worker reports it for
   // the transfers the queue owns, and these reads are short-lived enough that
   // a caller watching them gets one final number rather than none.
-  if (downloadWorkerReady()) {
-    const bytes = await fetchBytes(file)
-    onBytes?.(bytes.length)
-    return bytes
-  }
+  const bytes = downloadWorkerReady()
+    ? await fetchBytes(file).then((downloaded) => {
+        onBytes?.(downloaded.length)
+        return downloaded
+      })
+    : await downloadOnThisThread(file, onBytes)
 
+  await checkDownloadedDigest(file, sha256Hex(bytes), { backfill: true })
+  return bytes
+}
+
+async function downloadOnThisThread(
+  file: AppFile,
+  onBytes?: (bytes: number) => void
+): Promise<Uint8Array> {
   const spec = await specFor(file)
 
   try {
@@ -133,6 +144,7 @@ export async function downloadAndDecrypt(
  */
 export async function downloadAndDecryptStream(file: AppFile, progress?: DownloadProgressFunction) {
   const chunks = [...new Array(file.chunks)].map((_, i) => i)
+  const digest = new IncrementalSha256()
 
   const stream = new ReadableStream({
     start: async () => {
@@ -150,6 +162,7 @@ export async function downloadAndDecryptStream(file: AppFile, progress?: Downloa
 
       const data = await downloadChunk(file, chunk as number)
       if (data) {
+        digest.update(data)
         if (progress) {
           await progress(file, data.length)
         }
@@ -162,7 +175,10 @@ export async function downloadAndDecryptStream(file: AppFile, progress?: Downloa
   })
 
   const response = new Response(stream)
-  const url = window.URL.createObjectURL(await response.blob())
+  const blob = await response.blob()
+  await checkDownloadedDigest(file, digest.hex(), { backfill: true })
+
+  const url = window.URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = file.name

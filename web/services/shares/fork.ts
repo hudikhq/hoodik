@@ -1,6 +1,7 @@
 import * as cryptfns from '!/cryptfns'
 import Api from '!/api'
 import * as meta from '!/storage/meta'
+import { checkDownloadedDigest } from '!/storage/download/contentDigest'
 import * as downloadSync from '!/storage/download/sync'
 import * as uploadSync from '!/storage/upload/sync'
 import * as logger from '!/logger'
@@ -37,6 +38,28 @@ export class ForkAbortedError extends Error {
   constructor() {
     super('Fork was cancelled')
     this.name = 'ForkAbortedError'
+  }
+}
+
+/**
+ * The caller's own wrap target for a fork. The wrapping key comes from the
+ * unlocked local keypair. The server copy of that key is not used.
+ */
+export function ownForkRecipient(
+  user: {
+    id?: string
+    pubkey: string
+    key_type?: string | null
+    wrapping_key_binding?: string | null
+  },
+  keypair: KeyPair
+): RecipientKey {
+  return {
+    pubkey: user.pubkey,
+    key_type: user.key_type || undefined,
+    wrapping_pubkey: keypair.wrappingPublic ?? null,
+    user_id: user.id,
+    wrapping_key_binding: user.wrapping_key_binding
   }
 }
 
@@ -208,6 +231,7 @@ export async function forkFile(
   // so this body is the digest's only way into the index. The bare digest
   // never leaves this function.
   const bareSha256 = await streamingSha256(plaintextChunks)
+  await checkDownloadedDigest(sourceWithKey, bareSha256, { backfill: true })
   const sha256 = cryptfns.searchTag(fileKey, bareSha256)
   const totalBytes = source.size ?? totalPlaintextSize(plaintextChunks)
   const expectedChunks = chunkCount(plaintextChunks)

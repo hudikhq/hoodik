@@ -1,6 +1,8 @@
 import { BlobWriter, ZipWriter } from '@zip.js/zip.js'
 import * as logger from '!/logger'
 import * as meta from '../meta'
+import { checkDownloadedDigest } from './contentDigest'
+import { IncrementalSha256 } from './sha256Hex'
 import { downloadChunk } from './sync'
 
 import type { AppFile, KeyPair } from 'types'
@@ -186,6 +188,7 @@ function fileStream(
   isCancelled?: () => boolean
 ): ReadableStream<Uint8Array> {
   let remaining = chunkCount(file)
+  const digest = new IncrementalSha256()
 
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -195,10 +198,17 @@ function fileStream(
       }
 
       const data = await next()
+      digest.update(data)
       onChunk(data.length)
       controller.enqueue(data)
 
       if (--remaining === 0) {
+        try {
+          await checkDownloadedDigest(file, digest.hex(), { backfill: true })
+        } catch (err) {
+          controller.error(err)
+          return
+        }
         controller.close()
       }
     }

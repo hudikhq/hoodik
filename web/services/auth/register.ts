@@ -5,6 +5,7 @@ import * as opaque from '../cryptfns/opaque'
 import * as envelope from '../cryptfns/envelope'
 import * as ed25519 from '../cryptfns/ed25519'
 import { encodeBundle } from './bundle'
+import { rememberOpaqueAccount } from './opaqueAccounts'
 import { default as Api, type InnerValidationErrors } from '../api'
 import { currentLocale } from '@/i18n'
 import type { Authenticated, CreateUser, CryptoStore, KeyPair, LoginStore, User } from 'types'
@@ -203,6 +204,7 @@ export const store = defineStore('register', () => {
       wrappingPublic: xPub
     }
     await login.setupAuthenticated(authenticated, kp, store)
+    rememberOpaqueAccount(data.email)
 
     return authenticated
   }

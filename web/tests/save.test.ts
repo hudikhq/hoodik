@@ -98,7 +98,12 @@ import {
   SaveConflictError
 } from '../services/storage/save'
 import Api, { ErrorResponse } from '../services/api'
-import { requestTransferToken, create as metaCreate, get as metaGet } from '../services/storage/meta'
+import {
+  requestTransferToken,
+  create as metaCreate,
+  get as metaGet,
+  updateHashes
+} from '../services/storage/meta'
 import { uploadIntoSharedFolder } from '../services/shares/editable'
 import { uploadChunk } from '../services/storage/upload/sync'
 import { searchTags } from '../services/cryptfns'
@@ -200,6 +205,21 @@ describe('saveFileContent', () => {
     expect(out.key).toBe(file.key)
     expect(out.name).toBe(file.name)
     expect(out.active_version).toBe(2)
+    expect(out.sha256).toBe('name-hash')
+    expect(file.sha256).toBe('name-hash')
+  })
+
+  it('UNIT: leaves the previous digest in place when the hash update fails', async () => {
+    const file = makeAppFile({ sha256: 'previous' })
+    ApiPutMock.mockResolvedValueOnce({ body: makeAppFile({ active_version: 2, sha256: 'previous' }) })
+    ;(updateHashes as unknown as { mockRejectedValueOnce: (err: Error) => void }).mockRejectedValueOnce(
+      new Error('offline')
+    )
+
+    const out = await saveFileContent(file, '# hello world', keypair)
+
+    expect(file.sha256).toBe('previous')
+    expect(out.sha256).toBe('previous')
   })
 
   it('UNIT: pads empty content with a space so backend size >= 1', async () => {
@@ -329,7 +349,8 @@ describe('createNote', () => {
   })
 
   it('UNIT: uploads the initial chunk with the created file metadata', async () => {
-    await createNote(makeKeypair(), 'hello')
+    const created = await createNote(makeKeypair(), 'hello')
+    expect(created.sha256).toBe('name-hash')
 
     expect(requestTransferToken).toHaveBeenCalledWith('created-file-id', 'upload')
     expect(uploadChunk).toHaveBeenCalledTimes(1)

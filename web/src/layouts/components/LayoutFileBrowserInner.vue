@@ -187,11 +187,7 @@ const fork = async (file: AppFile) => {
         source,
         keypair: Crypto.keypair,
         callerUserId: user.id,
-        callerRecipient: {
-          pubkey: user.pubkey,
-          key_type: user.key_type,
-          wrapping_pubkey: user.wrapping_pubkey
-        }
+        callerRecipient: forkPipeline.ownForkRecipient(user, Crypto.keypair)
       },
       {
         signal: forkController.signal,

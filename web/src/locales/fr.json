@@ -301,7 +301,11 @@
       "twoFactorBody": "Ce compte est protégé par l'authentification à deux facteurs. Saisissez le code actuel de votre application d'authentification.",
       "twoFactorLabel": "Code d'authentification",
       "twoFactorTitle": "Code à deux facteurs",
-      "withPrivateKey": "Connexion avec la clé privée"
+      "withPrivateKey": "Connexion avec la clé privée",
+      "legacyConfirm": "Ce serveur demande l'ancienne méthode de connexion, qui envoie votre mot de passe au serveur. Continuez seulement si ce compte a été créé avant la version 2.",
+      "legacyContinue": "Continuer",
+      "currentMethodOnly": "Ce compte utilise la méthode de connexion actuelle.",
+      "signInStartFailed": "La connexion n'a pas pu démarrer."
     },
     "migration": {
       "failedText": "Vous êtes connecté et tout fonctionne. Nous réessaierons de mettre à niveau votre compte à votre prochaine connexion.",
@@ -357,6 +361,7 @@
       "mustConfirmStoredKey": "Vous devez confirmer avoir enregistré votre clé de récupération",
       "passwordRequired": "Le mot de passe est requis",
       "passwordTooWeak": "Le mot de passe est trop faible",
+      "pinTooShort": "Au moins 6 caractères",
       "passwordsDoNotMatch": "Les mots de passe ne correspondent pas",
       "privateKeyInvalid": "Clé privée invalide",
       "privateKeyRequired": "La clé privée est requise",

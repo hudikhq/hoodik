@@ -68,8 +68,9 @@ describe('download byte progress through the wasm pipeline', () => {
     const data = await downloadAndDecrypt(file, (bytes) => reported.push(bytes))
 
     expect(new TextDecoder().decode(data)).toBe('progressively downloaded plaintext')
-    expect(requested).toHaveLength(1)
-    expect(requested[0]).toContain(`/api/storage/${file.id}?chunk=0`)
+    const chunks = requested.filter((url) => url.includes('?chunk='))
+    expect(chunks).toHaveLength(1)
+    expect(chunks[0]).toContain(`/api/storage/${file.id}?chunk=0`)
 
     // Movement exists before completion, never regresses, and the final
     // event is the exact plaintext size.

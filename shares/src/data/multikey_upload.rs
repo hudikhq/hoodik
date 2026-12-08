@@ -72,6 +72,28 @@ impl Validation for UploadMultikeyBody {
             rule_required!(chunks),
             rule_required!(event_signature),
             rule_required!(timestamp),
+            // The size is what the quota is charged. A negative size is refused.
+            Rule::new("size", |obj: &UploadMultikeyBody, error| {
+                if obj.size.is_some_and(|v| v < 0) {
+                    error.add("min:0");
+                }
+            }),
+            // Same bound as on create (`storage::allowance`): a chunk carries
+            // at least one byte of the declared size.
+            Rule::new("chunks", |obj: &UploadMultikeyBody, error| {
+                // A directory created through this route carries no content
+                // (`chunks: 0`); its key fan-out is all it needs.
+                if obj.mime.as_deref() == Some("dir") {
+                    return;
+                }
+                if let Some(v) = obj.chunks {
+                    if v <= 0 {
+                        error.add("min:1");
+                    } else if v > obj.size.unwrap_or(0).max(1) {
+                        error.add("max_chunks_for_size");
+                    }
+                }
+            }),
         ]
     }
 }
