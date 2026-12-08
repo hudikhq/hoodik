@@ -894,11 +894,17 @@ where
     /// `finished_upload_at`. No `file_versions` row is created — the
     /// first-ever content has no historical predecessor to snapshot.
     ///
-    /// **Edit** (`pending_version` is Some): inserts a `file_versions`
-    /// row for the outgoing active version, then atomically swaps the
-    /// pointer. The `(file_id, version)` unique index makes the snapshot
-    /// idempotent — a retried last chunk that double-fires `finish`
-    /// errors out cleanly instead of flipping pointers twice.
+    /// **Edit** (`pending_version` is Some): swaps the pointer to the
+    /// pending version and inserts a `file_versions` row for the outgoing
+    /// active version. The swap only applies while the row still holds the
+    /// `(active_version, pending_version)` pair that `file` was loaded with,
+    /// which makes `finish` idempotent per edit: two requests carrying the
+    /// last chunks of the same edit can both see the upload complete and
+    /// both call `finish` with the same view of the file. The second call
+    /// then matches nothing and returns the committed file unchanged, as
+    /// does a late call for an edit that was abandoned with `force = true`.
+    /// Without the guard it failed on the history index, or, once that
+    /// snapshot had been deleted, swapped again and closed the next edit.
     ///
     /// After the swap, prunes history over `max_file_versions` and
     /// returns the version numbers that were dropped from the database.
@@ -923,6 +929,55 @@ where
         let conn = self.repository.connection();
 
         if let Some(pending) = file.pending_version {
+            let new_chunks = file
+                .pending_chunks
+                .ok_or_else(|| Error::BadRequest("pending_chunks_not_set".to_string()))?;
+            let new_size = file
+                .pending_size
+                .ok_or_else(|| Error::BadRequest("pending_size_not_set".to_string()))?;
+
+            // Atomic pointer swap, conditional on the row still being in the
+            // state this request saw. It runs first in the transaction so
+            // that it takes the row's write lock before anything else: a
+            // concurrent `finish` of the same edit waits for it, then finds
+            // `pending_version` cleared and matches nothing. Hashes go to
+            // NULL: `update_hashes` fills them for the new active version.
+            let swapped = files::Entity::update_many()
+                .set(files::ActiveModel {
+                    active_version: ActiveValue::Set(pending),
+                    pending_version: ActiveValue::Set(None),
+                    pending_chunks: ActiveValue::Set(None),
+                    pending_size: ActiveValue::Set(None),
+                    chunks: ActiveValue::Set(Some(new_chunks)),
+                    size: ActiveValue::Set(Some(new_size)),
+                    chunks_stored: ActiveValue::Set(Some(new_chunks)),
+                    md5: ActiveValue::Set(None),
+                    sha1: ActiveValue::Set(None),
+                    sha256: ActiveValue::Set(None),
+                    blake2b: ActiveValue::Set(None),
+                    finished_upload_at: ActiveValue::Set(Some(now)),
+                    ..Default::default()
+                })
+                .filter(files::Column::Id.eq(file.id))
+                .filter(files::Column::ActiveVersion.eq(file.active_version))
+                .filter(files::Column::PendingVersion.eq(pending))
+                .exec(conn)
+                .await?
+                .rows_affected;
+
+            if swapped == 0 {
+                // This edit was already committed by a concurrent request,
+                // or abandoned by a forced restart. Nothing to do: answer
+                // with the file as it is now.
+                log::debug!(
+                    "finish: v{} of file {} is no longer pending, nothing to commit",
+                    pending,
+                    file.id
+                );
+                let current = self.repository.by_id(file.id, file.user_id).await?;
+                return Ok((current, Vec::new()));
+            }
+
             // Snapshot the outgoing active version into history.
             let snapshot = file_versions::ActiveModel {
                 id: ActiveValue::Set(Uuid::new_v4()),
@@ -939,34 +994,6 @@ where
             file_versions::Entity::insert(snapshot)
                 .exec_without_returning(conn)
                 .await?;
-
-            let new_chunks = file
-                .pending_chunks
-                .ok_or_else(|| Error::BadRequest("pending_chunks_not_set".to_string()))?;
-            let new_size = file
-                .pending_size
-                .ok_or_else(|| Error::BadRequest("pending_size_not_set".to_string()))?;
-
-            // Atomic pointer swap. Hashes go to NULL — `update_hashes`
-            // immediately after this fills them for the new active version.
-            files::ActiveModel {
-                id: ActiveValue::Set(file.id),
-                active_version: ActiveValue::Set(pending),
-                pending_version: ActiveValue::Set(None),
-                pending_chunks: ActiveValue::Set(None),
-                pending_size: ActiveValue::Set(None),
-                chunks: ActiveValue::Set(Some(new_chunks)),
-                size: ActiveValue::Set(Some(new_size)),
-                chunks_stored: ActiveValue::Set(Some(new_chunks)),
-                md5: ActiveValue::Set(None),
-                sha1: ActiveValue::Set(None),
-                sha256: ActiveValue::Set(None),
-                blake2b: ActiveValue::Set(None),
-                finished_upload_at: ActiveValue::Set(Some(now)),
-                ..Default::default()
-            }
-            .update(conn)
-            .await?;
         } else {
             // Brand-new file's first commit. No swap, no history row.
             let chunks = file
