@@ -173,6 +173,31 @@ test.describe('Upload', () => {
       expect(row.finished_upload_at).not.toBeNull()
     }
   })
+
+  test('can upload and download an empty file', async ({ page }) => {
+    await setup(page)
+
+    const dir = await mkdtemp(path.join(tmpdir(), 'hoodik-empty-'))
+    const emptyPath = path.join(dir, 'empty.txt')
+    await writeFile(emptyPath, '')
+
+    try {
+      await page.setInputFiles('[name="upload-file-input"]', emptyPath)
+      await expect(page.getByTestId('file-row-empty.txt')).toBeVisible({ timeout: 30_000 })
+      await page.getByTestId('upload-active').waitFor({ state: 'hidden', timeout: 30_000 })
+
+      await page.getByTestId('file-row-empty.txt').locator('[name="actions-dropdown"]').click()
+      const [download] = await Promise.all([
+        page.waitForEvent('download', { timeout: 30_000 }),
+        page.locator('[name="download"]:visible').first().click()
+      ])
+      expect(download.suggestedFilename()).toBe('empty.txt')
+      const saved = await readFile((await download.path()) as string)
+      expect(saved.length).toBe(0)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
 })
 
 test.describe('Many small files', () => {

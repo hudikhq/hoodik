@@ -518,7 +518,7 @@ export const store = defineStore('upload', () => {
       ? await cryptfns.cipher.encryptString(cipher, thumbnail, fileKey)
       : undefined
     const nameHash = cryptfns.searchTag(cryptfns.searchRootKey(keypair), file.name)
-    const chunks = Math.ceil(file.size / CHUNK_SIZE_BYTES)
+    const chunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE_BYTES))
     const newFileId = uuidv4()
 
     const { trustedFingerprintsStore } = await import('../../shares')
@@ -611,7 +611,7 @@ export const store = defineStore('upload', () => {
       name: file.name,
       size: file.size,
       mime: file.type || (isMarkdown ? 'text/markdown' : 'application/octet-stream'),
-      chunks: Math.ceil(file.size / CHUNK_SIZE_BYTES),
+      chunks: Math.max(1, Math.ceil(file.size / CHUNK_SIZE_BYTES)),
       file_id: parent_id,
       file_modified_at: utcStringFromLocal(modified),
       thumbnail,
