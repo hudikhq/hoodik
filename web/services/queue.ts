@@ -11,6 +11,7 @@ import type {
 import { ref } from 'vue'
 import * as logger from '!/logger'
 import * as meta from './storage/meta'
+import { checkDownloadedDigest, ContentDigestMismatch } from './storage/download/contentDigest'
 import { failPendingDownloads, resolveDownloadBytes } from './storage/download/worker'
 
 export const store = defineStore('queue', () => {
@@ -72,7 +73,7 @@ export const store = defineStore('queue', () => {
           }
 
           if (event.data.type === 'download-completed') {
-            await handleDownloadCompletedMessage(download, event.data.response)
+            await handleDownloadCompletedMessage(files, download, event.data.response)
           }
 
           // Replies to the calls previews, forks and re-indexing make. Not
@@ -257,10 +258,23 @@ async function handleDownloadProgressMessage(
  * in the worker and send it to the browser download.
  */
 async function handleDownloadCompletedMessage(
+  files: FilesStore,
   download: DownloadStore,
   response: DownloadCompletedResponseMessage
 ) {
-  const { transferableFile, blob } = response
+  const { transferableFile, blob, contentSha256 } = response
+
+  if (contentSha256) {
+    try {
+      await checkDownloadedDigest(transferableFile, contentSha256, { backfill: true })
+    } catch (err) {
+      if (err instanceof ContentDigestMismatch) {
+        await download.progress(files, transferableFile, 0, { context: err.message })
+        return
+      }
+      throw err
+    }
+  }
 
   const url = window.URL.createObjectURL(blob)
   const anchor = document.createElement('a')

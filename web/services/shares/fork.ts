@@ -1,6 +1,7 @@
 import * as cryptfns from '!/cryptfns'
 import Api from '!/api'
 import * as meta from '!/storage/meta'
+import { checkDownloadedDigest } from '!/storage/download/contentDigest'
 import * as downloadSync from '!/storage/download/sync'
 import * as uploadSync from '!/storage/upload/sync'
 import * as logger from '!/logger'
@@ -230,6 +231,7 @@ export async function forkFile(
   // so this body is the digest's only way into the index. The bare digest
   // never leaves this function.
   const bareSha256 = await streamingSha256(plaintextChunks)
+  await checkDownloadedDigest(sourceWithKey, bareSha256, { backfill: true })
   const sha256 = cryptfns.searchTag(fileKey, bareSha256)
   const totalBytes = source.size ?? totalPlaintextSize(plaintextChunks)
   const expectedChunks = chunkCount(plaintextChunks)
