@@ -20,7 +20,7 @@
     "format": "prettier --write src/"
   },
   "dependencies": {
-    "@aws-crypto/sha256-browser": "^4.0.0",
+    "@aws-crypto/sha256-browser": "^5.2.0",
     "@kyvg/vue3-notification": "^2.9.1",
     "@mdi/js": "^7.2.96",
     "@milkdown/core": "^7.23.1",
