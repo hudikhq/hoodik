@@ -111,7 +111,7 @@ strum = "0.26"
 strum_macros = "0.26"
 zxcvbn = "3.1.2"
 google-authenticator = "0.4"
-bcrypt = "^0.14"
+bcrypt = "^0.19"
 qstring = "^0.7"
 openssl = { version = "0.10", features = ["vendored"] }
 
