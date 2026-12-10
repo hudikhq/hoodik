@@ -97,7 +97,7 @@ num-traits = "0.2"
 
 # Email
 lettre = "0.11"
-handlebars = "^4"
+handlebars = "^6"
 
 # Other
 thiserror = "^1"
