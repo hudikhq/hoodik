@@ -34,7 +34,7 @@
     "@milkdown/theme-nord": "^7.23.1",
     "@milkdown/utils": "^7.23.1",
     "@milkdown/vue": "^7.23.1",
-    "@openpgp/asmcrypto.js": "^2.3.3-0",
+    "@openpgp/asmcrypto.js": "^3.1.0",
     "@vueuse/components": "^15.1.0",
     "@vueuse/core": "^15.1.0",
     "@zip.js/zip.js": "^2.25.1",
