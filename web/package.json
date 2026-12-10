@@ -38,7 +38,7 @@
     "@vueuse/components": "^15.1.0",
     "@vueuse/core": "^15.1.0",
     "@zip.js/zip.js": "^2.25.1",
-    "@zxcvbn-ts/core": "^2.2.1",
+    "@zxcvbn-ts/core": "^4.3.0",
     "assert": "^2.0.0",
     "chart.js": "^4.6.2",
     "constants-browserify": "^1.0.0",
