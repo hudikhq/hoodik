@@ -18,7 +18,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 chrono = { workspace = true }
 cached = { workspace = true }
-sha2 = "0.10"
+sha2 = "0.11"
 
 auth = { path = "../auth" }
 config = { path = "../config" }
