@@ -20,13 +20,15 @@ pub(crate) async fn move_many(
 
     let connection = context.db.begin().await?;
 
-    // Write access is required on every source id. The
-    // destination's permission lives outside this route — callers move
-    // into shared folders via `POST /api/storage/move-into-shared`
-    // (re-wrap cascade), not this one.
+    // Write access is required on every source id. `move_many` checks
+    // that a set destination is a directory the caller owns. Moving into
+    // a shared folder is `POST /api/storage/move-into-shared`.
     let perms = permissions_for(&connection, &ids, claims.sub).await?;
     for id in &ids {
-        let perm = perms.get(id).copied().unwrap_or(entity::permission::SharePermission::None);
+        let perm = perms
+            .get(id)
+            .copied()
+            .unwrap_or(entity::permission::SharePermission::None);
         if matches!(perm, entity::permission::SharePermission::None) {
             return Err(Error::NotFound("file_not_found".to_string()));
         }
