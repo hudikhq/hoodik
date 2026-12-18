@@ -47,8 +47,14 @@ async fn create_dir_files() {
     )
     .await;
 
-    // Cannot create file in another mans directory
-    assert!(file2.is_err());
+    // Cannot create file in another mans directory. A parent the caller
+    // has no row for stays NotFound, the same as before the shared check.
+    match file2 {
+        Err(error::Error::NotFound(message)) => {
+            assert!(message.starts_with("file_not_found"), "{message}");
+        }
+        other => panic!("missing parent stays NotFound, got {other:?}"),
+    }
 
     let response = repository
         .manage(user.id)

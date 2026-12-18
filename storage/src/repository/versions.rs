@@ -40,6 +40,7 @@ pub(crate) struct RestoreOutcome {
 /// Outcome of a successful fork. The new file shares the source's chunk
 /// payload (same encryption key, copy-on-write) but is otherwise an
 /// independent record with its own history.
+#[derive(Debug)]
 pub(crate) struct ForkOutcome {
     pub new_file_id: Uuid,
     pub source_version: i32,
@@ -247,6 +248,15 @@ where
             self.get(source_file_id, source_version).await?;
         }
 
+        // The parent is the client-supplied `file_id` on the new row.
+        // `None` is the caller's root. Resolved before the insert, in this
+        // same transaction (see `resolve_fork_parent`).
+        let mut new_file_active_model = new_file_active_model;
+        if let Some(parent_id) = parent_id_of(&new_file_active_model) {
+            let parent = self.resolve_fork_parent(parent_id, source.file_id).await?;
+            new_file_active_model.file_id = ActiveValue::Set(parent);
+        }
+
         // Insert the new file row + ownership record, indexed the way the
         // create flow indexes one. The client sends the tags for the copy and
         // this is the only moment they can be written: nothing else revisits
@@ -372,4 +382,59 @@ where
 
         Ok(drop_versions)
     }
+}
+
+impl<'repository, T: ConnectionTrait> Versions<'repository, T> {
+    /// Pick the parent stored on a forked note.
+    ///
+    /// A directory the caller owns is kept. Clients send the source note's
+    /// own folder as the parent, and that folder can belong to someone else
+    /// when the caller owns a note inside a folder shared with them. Such a
+    /// directory, and the source's own parent when the caller can no longer
+    /// see it, put the copy in the caller's root instead, so the fork still
+    /// works and nothing lands in a folder the caller does not own. Any
+    /// other parent (missing, not a directory, or a folder the caller
+    /// neither owns nor can see) is `400 parent_directory_not_found`.
+    async fn resolve_fork_parent(
+        &self,
+        parent_id: Uuid,
+        source_parent: Option<Uuid>,
+    ) -> AppResult<Option<Uuid>> {
+        let not_found = || Error::BadRequest("parent_directory_not_found".to_string());
+
+        match self.repository.by_id(parent_id, self.owner_id).await {
+            Ok(parent) => {
+                if !parent.is_dir() {
+                    return Err(not_found());
+                }
+                if parent.is_owner {
+                    Ok(Some(parent_id))
+                } else {
+                    Ok(None)
+                }
+            }
+            Err(Error::NotFound(_)) => {
+                if source_parent != Some(parent_id) {
+                    return Err(not_found());
+                }
+                let row = files::Entity::find_by_id(parent_id)
+                    .one(self.repository.connection())
+                    .await?;
+                match row {
+                    Some(row) if row.mime == "dir" => Ok(None),
+                    _ => Err(not_found()),
+                }
+            }
+            Err(err) => Err(err),
+        }
+    }
+}
+
+/// `files.file_id` from an ActiveModel. `NotSet` and SQL NULL are both "no parent".
+fn parent_id_of(model: &files::ActiveModel) -> Option<Uuid> {
+    model
+        .file_id
+        .clone()
+        .into_value()
+        .and_then(entity::value_to_uuid)
 }

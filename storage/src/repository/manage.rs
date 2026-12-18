@@ -1,6 +1,10 @@
 //! Repository module for manipulating with files in the database
 //! this module should only be used by the owner of the file
-use std::{collections::HashMap, fmt::Display, str::FromStr};
+use std::{
+    collections::{HashMap, HashSet},
+    fmt::Display,
+    str::FromStr,
+};
 
 use chrono::Utc;
 use entity::{
@@ -13,12 +17,25 @@ use validr::Validation;
 
 use super::Repository;
 use crate::data::{
-    content_tokens::ContentTokens,
-    app_file::AppFile, extra_tokens::ExtraTokens, query::Query as RequestQuery, reindex::Reindex,
-    rename::Rename, replace_content::ValidatedReplaceContent, response::Response,
-    set_editable::SetEditable, update_hashes::UpdateHashes,
+    app_file::AppFile, content_tokens::ContentTokens, extra_tokens::ExtraTokens,
+    query::Query as RequestQuery, reindex::Reindex, rename::Rename,
+    replace_content::ValidatedReplaceContent, response::Response, set_editable::SetEditable,
+    update_hashes::UpdateHashes,
 };
 use futures::future::try_join_all;
+
+/// Parent walks stop here. A real folder tree is far shallower, and the cap
+/// keeps a loop in an existing parent chain from running without end.
+const MAX_PARENT_CHAIN: usize = 10_000;
+
+/// How a missing parent row is reported by [`Manage::require_owned_directory`].
+#[derive(Clone, Copy)]
+pub(crate) enum MissingParent {
+    /// Leave `by_id`'s `NotFound` in place. `create` has always done this.
+    NotFound,
+    /// Answer `parent_directory_not_found`. Used by move and version fork.
+    BadRequest,
+}
 
 pub(crate) struct Manage<'repository, T: ConnectionTrait> {
     repository: &'repository Repository<'repository, T>,
@@ -289,7 +306,11 @@ where
             .ok_or_else(|| Error::NotFound("file_not_found".to_string()))
     }
 
-    /// Move multiple files and folders to a new parent directory
+    /// Move multiple files and folders to a new parent directory.
+    ///
+    /// `file_id = None` moves them to the caller's root. `Some` must name a
+    /// directory the caller owns, and that directory must not sit inside one
+    /// of the moved folders.
     pub(crate) async fn move_many(
         &self,
         mut ids: Vec<Uuid>,
@@ -298,10 +319,14 @@ where
         ids.sort();
         ids.dedup();
 
-        if let Some(f) = file_id {
-            if ids.contains(&f) {
+        if let Some(dest) = file_id {
+            if ids.contains(&dest) {
                 return Err(Error::BadRequest("cannot_move_to_itself".to_string()));
             }
+
+            self.require_owned_directory(dest, MissingParent::BadRequest)
+                .await?;
+            self.reject_destination_inside_moved(&ids, dest).await?;
         }
 
         let existing_file_ids = self
@@ -327,6 +352,73 @@ where
             .await?;
 
         Ok(results.rows_affected)
+    }
+
+    /// `parent_id` must be a directory this caller owns.
+    ///
+    /// A row the caller can see but does not own, and a row that is not a
+    /// directory, are both `parent_directory_not_found`. A missing id, or an
+    /// id the caller has no row for, follows `missing`: `create` keeps the
+    /// `NotFound` from `by_id`, and move / fork report `parent_directory_not_found`.
+    pub(crate) async fn require_owned_directory<V>(
+        &self,
+        parent_id: V,
+        missing: MissingParent,
+    ) -> AppResult<()>
+    where
+        V: Into<Value> + Display + Clone,
+    {
+        let parent = match self.repository.by_id(parent_id, self.owner_id).await {
+            Ok(parent) => parent,
+            Err(Error::NotFound(_)) if matches!(missing, MissingParent::BadRequest) => {
+                return Err(Error::BadRequest("parent_directory_not_found".to_string()));
+            }
+            Err(err) => return Err(err),
+        };
+
+        if !parent.is_owner || !parent.is_dir() {
+            return Err(Error::BadRequest("parent_directory_not_found".to_string()));
+        }
+
+        Ok(())
+    }
+
+    /// Refuse the move when `dest` sits inside one of `ids`.
+    ///
+    /// Walks `dest`'s parent chain upward. A parent pointer that repeats is
+    /// an existing loop and ends the walk. Hitting `MAX_PARENT_CHAIN` means
+    /// the walk never reached a root, so the move is refused rather than
+    /// written on an unfinished check.
+    async fn reject_destination_inside_moved(&self, ids: &[Uuid], dest: Uuid) -> AppResult<()> {
+        let moved: HashSet<Uuid> = ids.iter().copied().collect();
+        let mut current = dest;
+        let mut seen = HashSet::from([dest]);
+
+        for _ in 0..MAX_PARENT_CHAIN {
+            let Some(parent) = self.parent_id_of(current).await? else {
+                return Ok(());
+            };
+            if moved.contains(&parent) {
+                return Err(Error::BadRequest(
+                    "cannot_move_into_own_subtree".to_string(),
+                ));
+            }
+            if !seen.insert(parent) {
+                return Ok(());
+            }
+            current = parent;
+        }
+
+        Err(Error::BadRequest(
+            "cannot_move_into_own_subtree".to_string(),
+        ))
+    }
+
+    async fn parent_id_of(&self, id: Uuid) -> AppResult<Option<Uuid>> {
+        let row = files::Entity::find_by_id(id)
+            .one(self.repository.connection())
+            .await?;
+        Ok(row.and_then(|row| row.file_id))
     }
 
     /// Rewrite a file's search tags and `name_hash` without touching its
@@ -585,11 +677,8 @@ where
     ) -> AppResult<AppFile> {
         if let Some(file_id) = create_file.file_id.clone().into_value() {
             if file_id.to_string().as_str() != "NULL" {
-                let parent = self.repository.by_id(file_id, self.owner_id).await?;
-
-                if !parent.is_owner || !parent.is_dir() {
-                    return Err(Error::BadRequest("parent_directory_not_found".to_string()));
-                }
+                self.require_owned_directory(file_id, MissingParent::NotFound)
+                    .await?;
             }
         }
 
