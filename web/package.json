@@ -98,6 +98,6 @@
     "vite": "^7.0.0",
     "vite-plugin-wasm": "^3.5.0",
     "vitest": "^4.0.0",
-    "vue-tsc": "^2.0.0"
+    "vue-tsc": "^3.4.1"
   }
 }
