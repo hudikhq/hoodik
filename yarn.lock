@@ -1910,10 +1910,10 @@
   resolved "https://registry.yarnpkg.com/@zip.js/zip.js/-/zip.js-2.27.0.tgz#b37e85b6027d550175f289097209b367c5c27a54"
   integrity sha512-l+MBRJNN6a4wt2sVc/8Hl9kh/RqI2N9XZ1YxjB9o9OoJR8dTQpLITZrxYWfBe3cTYAIPhhe7rGLtcv/0A02LPg==
 
-"@zxcvbn-ts/core@^2.2.1":
-  version "2.2.1"
-  resolved "https://registry.yarnpkg.com/@zxcvbn-ts/core/-/core-2.2.1.tgz#18780bde852b1f5068c93219b2dec78cb6d9c6f9"
-  integrity sha512-Cg1JyRpCDIF+Dh3nauqygmmCYxogNVZDxSn+9PgkPD1HZ2QiJe4elruVJrGmYRS7muGmZ1hNJq8ySQdPv6GHaw==
+"@zxcvbn-ts/core@^4.3.0":
+  version "4.3.0"
+  resolved "https://registry.yarnpkg.com/@zxcvbn-ts/core/-/core-4.3.0.tgz#3de8b259f6ad774b91dabd538d934d99c3716601"
+  integrity sha512-Y5Nes+T9TweCdA/X1zji6KZiepThNP52kNXAo9omdyI5fltlDqIBgFeIwEepehzVUiGdYvL+YsbCYyyS3yn2nw==
   dependencies:
     fastest-levenshtein "1.0.16"
 
