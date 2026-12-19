@@ -2599,7 +2599,7 @@ dependencies = [
 
 [[package]]
 name = "hoodik"
-version = "2.6.3"
+version = "2.6.4"
 dependencies = [
  "actix-cors",
  "actix-http",

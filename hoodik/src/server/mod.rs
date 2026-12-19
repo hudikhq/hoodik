@@ -243,8 +243,8 @@ mod tests {
         assert!(version_at_least("2.6.4", threshold));
         assert!(version_at_least("2.6.4+1", threshold));
         assert!(version_at_least("2.7.0", threshold));
-        // Today's compiled minimum is still below the threshold, so the
-        // policy installed by app() is off.
-        assert!(!version_at_least(MINIMUM_CLIENT_VERSION, threshold));
+        // Today's compiled minimum is at the threshold, so the policy
+        // installed by app() is on.
+        assert!(version_at_least(MINIMUM_CLIENT_VERSION, threshold));
     }
 }
