@@ -728,7 +728,7 @@ async fn enforcement_off_still_rejects_a_wrong_token() {
 }
 
 #[actix_web::test]
-async fn no_override_keeps_todays_policy_off_for_a_shipped_client() {
+async fn no_override_applies_todays_policy_to_a_client_without_a_code() {
     let context = context::Context::mock_sqlite().await;
     let app = test::init_service(server::app(context.clone())).await;
     let owner = helpers::seed_legacy_user(&context.db, "sig-shipped@example.com").await;
@@ -745,12 +745,7 @@ async fn no_override_keeps_todays_policy_off_for_a_shipped_client() {
             &[],
         )
         .await;
-        assert_eq!(
-            posted.status,
-            StatusCode::OK,
-            "client {client:?} message {}",
-            posted.message
-        );
+        assert_code(&posted, StatusCode::UNAUTHORIZED, "two_factor_required");
     }
 }
 
