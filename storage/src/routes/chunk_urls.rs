@@ -176,7 +176,25 @@ pub(crate) async fn upload_urls(
     // The client writes straight into the bucket after this, so nothing later
     // in the upload can refuse it for being over quota. Charge the declared
     // total now; `finalize` re-checks against what actually landed.
-    super::upload_tar::enforce_quota_pre_read(&context, &claims, declared_total).await?;
+    //
+    // A content replacement is charged to the file's owner on its declared
+    // size when the edit starts, so here it is held to the owner's quota for
+    // the growth over the current version rather than to the caller's.
+    match file.pending_size {
+        Some(pending_size) => {
+            crate::quota::check_owner_growth(
+                &context.db,
+                &context,
+                file_id,
+                file.size.unwrap_or(0),
+                pending_size,
+            )
+            .await?
+        }
+        None => {
+            super::upload_tar::enforce_quota_pre_read(&context, &claims, declared_total).await?
+        }
+    }
 
     let indices: Vec<i64> = requested.iter().map(|(chunk, _)| *chunk).collect();
     Ok(HttpResponse::Ok().json(ChunkUrls::new(&indices, urls, expires_at(&context))))

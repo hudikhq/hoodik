@@ -101,6 +101,7 @@ init()
             :form="form"
             :label="$t('auth.yourEmail')"
             name="email"
+            type="email"
             :placeholder="$t('auth.emailPlaceholder')"
             autocomplete="username"
             :disabled="form.values.invitation_id"

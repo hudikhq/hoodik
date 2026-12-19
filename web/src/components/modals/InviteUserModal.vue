@@ -151,7 +151,7 @@ init()
     >
       <FormError v-if="errorMessage">{{ errorMessage }}</FormError>
 
-      <AppField :form="form" :label="$t('common.email')" name="email" autofocus />
+      <AppField :form="form" :label="$t('common.email')" name="email" type="email" autofocus />
       <AppField
         :form="form"
         :label="$t('account.invite.messageLabel')"

@@ -18,7 +18,7 @@ const originalClass =
 const props = defineProps<{
   name: string
   form?: FormType
-  type?: 'text' | 'password' | undefined
+  type?: 'text' | 'password' | 'email' | undefined
   autocomplete?: string | undefined
   inputmode?: 'numeric' | undefined
   label?: string | undefined

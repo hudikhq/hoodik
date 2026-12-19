@@ -136,6 +136,7 @@ init()
       :form="form"
       :label="$t('account.changePassword.emailLabel')"
       name="email"
+      type="email"
       placeholder="your@email.com"
       autocomplete="username"
       autofocus

@@ -3,8 +3,8 @@ use entity::{
     invitations::{self, ActiveModel},
     paginated::Paginated,
     sort::Sortable,
-    users, ActiveValue, ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter,
-    QueryOrder, QuerySelect, Uuid,
+    users, ActiveValue, ColumnTrait, ConnectionTrait, EntityTrait, Expr, Func, PaginatorTrait,
+    QueryFilter, QueryOrder, QuerySelect, Uuid,
 };
 use error::{AppResult, Error};
 use validr::Validation;
@@ -114,7 +114,10 @@ where
         }
 
         let user = users::Entity::find()
-            .filter(users::Column::Email.eq(email.as_str()))
+            .filter(
+                Expr::expr(Func::lower(Expr::col(users::Column::Email)))
+                    .eq(email.trim().to_lowercase()),
+            )
             .one(self.repository.connection())
             .await?;
 

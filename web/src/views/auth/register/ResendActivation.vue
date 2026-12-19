@@ -71,6 +71,7 @@ init()
             :form="form"
             :label="$t('auth.yourEmail')"
             name="email"
+            type="email"
             autocomplete="username"
             :autofocus="true"
           />
