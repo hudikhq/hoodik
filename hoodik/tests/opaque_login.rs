@@ -268,3 +268,44 @@ async fn test_account_row_holds_current_ksf_constants() {
     assert_eq!(row.ksf_p_cost, 1);
     assert_eq!(row.opaque_protocol_version, 1);
 }
+
+
+#[actix_web::test]
+async fn test_login_email_is_case_and_whitespace_insensitive() {
+    let context = context::Context::mock_sqlite().await;
+    let app = test::init_service(server::app(context.clone())).await;
+
+    helpers::register_curve25519(&app, EMAIL).await;
+
+    for typed in [
+        "Opaque@Example.com",
+        "OPAQUE@EXAMPLE.COM",
+        "  opaque@example.com  ",
+    ] {
+        let start = cryptfns::opaque::client_login_start(PASSWORD).unwrap();
+        let req = test::TestRequest::post()
+            .uri("/api/auth/login/start")
+            .set_json(json!({ "email": typed, "credential_request": start.message }))
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body: Value = test::read_body_json(resp).await;
+        assert_eq!(body["method"], "opaque", "{typed:?} must find the account");
+
+        let finish = cryptfns::opaque::client_login_finish(
+            &start.state,
+            body["credential_response"].as_str().unwrap(),
+            PASSWORD,
+        )
+        .expect("client completes the key exchange");
+        let req = test::TestRequest::post()
+            .uri("/api/auth/login/finish")
+            .set_json(json!({
+                "login_id": body["login_id"].as_str().unwrap(),
+                "credential_finalization": finish.finalization,
+            }))
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), StatusCode::OK, "{typed:?} signs in");
+    }
+}

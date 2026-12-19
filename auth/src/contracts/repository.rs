@@ -3,7 +3,8 @@ use chrono::Utc;
 use context::DatabaseConnection;
 use entity::{
     invitations, key_transitions, sessions, used_nonces, users, ActiveModelTrait, ActiveValue,
-    ColumnTrait, EntityTrait, OnConflict, PaginatorTrait, QueryFilter, QueryOrder, Uuid,
+    ColumnTrait, EntityTrait, Expr, Func, OnConflict, PaginatorTrait, QueryFilter, QueryOrder,
+    Uuid,
 };
 use error::{AppResult, Error};
 
@@ -40,9 +41,13 @@ where
     }
 
     /// Get a user by email
+    ///
+    /// Emails are stored trimmed and lowercased at signup, so the lookup
+    /// normalizes the input the same way and compares case-insensitively.
     async fn get_by_email(&self, email: &str) -> AppResult<users::Model> {
+        let email = email.trim().to_lowercase();
         users::Entity::find()
-            .filter(users::Column::Email.eq(email))
+            .filter(Expr::expr(Func::lower(Expr::col(users::Column::Email))).eq(email.as_str()))
             .one(self.connection())
             .await
             .map_err(Error::from)?

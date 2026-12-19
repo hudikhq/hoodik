@@ -675,7 +675,7 @@ export const store = defineStore('login', () => {
    */
   async function loginStart(email: string, credentialRequest: string): Promise<LoginStartResponse> {
     const resp = await Api.post('/api/auth/login/start', undefined, {
-      email,
+      email: email.trim().toLowerCase(),
       credential_request: credentialRequest
     })
     if (!resp.body) {
