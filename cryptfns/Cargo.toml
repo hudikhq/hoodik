@@ -40,7 +40,7 @@ getrandom = { version = "^0.2", features = ["js"] }
 # dependency so it reaches the copy rsa already pulls. Every other module
 # stays on getrandom 0.2. `rand` 0.8 is left alone.
 getrandom04 = { package = "getrandom", version = "0.4", features = ["sys_rng", "wasm_js"] }
-ascon-aead = "^0.4"
+ascon-aead = "^0.6"
 crc = "^3"
 chacha20poly1305 = "0.10.1"
 aegis = { version = "0.9" }
