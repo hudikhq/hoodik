@@ -810,3 +810,44 @@ async fn test_link_cipher_round_trip_and_rejection() {
         assert_eq!(meta["cipher"], expected, "public metadata returns cipher");
     }
 }
+
+
+async fn create_link_status(body: serde_json::Value) -> actix_web::http::StatusCode {
+    let context = context::Context::mock_sqlite().await;
+    let app = test::init_service(server::app(context.clone())).await;
+    let jwt = helpers::register_curve25519(&app, "link-fields@example.com")
+        .await
+        .jwt;
+
+    let req = test::TestRequest::post()
+        .uri("/api/links")
+        .cookie(jwt)
+        .set_json(body)
+        .to_request();
+    test::call_service(&app, req).await.status()
+}
+
+#[actix_web::test]
+async fn test_create_link_without_signature_is_rejected() {
+    let status = create_link_status(json!({
+        "file_id": entity::Uuid::new_v4().to_string(),
+        "encrypted_name": "name",
+        "encrypted_link_key": "link-key",
+        "encrypted_file_key": "file-key",
+    }))
+    .await;
+    assert_eq!(status, actix_web::http::StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[actix_web::test]
+async fn test_create_link_with_null_signature_is_rejected() {
+    let status = create_link_status(json!({
+        "file_id": entity::Uuid::new_v4().to_string(),
+        "signature": null,
+        "encrypted_name": "name",
+        "encrypted_link_key": "link-key",
+        "encrypted_file_key": "file-key",
+    }))
+    .await;
+    assert_eq!(status, actix_web::http::StatusCode::UNPROCESSABLE_ENTITY);
+}

@@ -41,6 +41,7 @@ impl Validation for CreateLink {
     fn rules(&self) -> Vec<Rule<Self>> {
         vec![
             rule_required!(file_id),
+            rule_required!(signature),
             rule_required!(encrypted_name),
             rule_required!(encrypted_link_key),
             rule_required!(encrypted_file_key),
@@ -51,6 +52,19 @@ impl Validation for CreateLink {
 impl CreateLink {
     pub fn into_active_model(self, user_id: Uuid) -> AppResult<(ActiveModel, String, Uuid)> {
         let data = self.validate()?;
+
+        let signature = data
+            .signature
+            .clone()
+            .ok_or_else(|| Error::as_validation("signature", "required"))?;
+        let encrypted_name = data
+            .encrypted_name
+            .clone()
+            .ok_or_else(|| Error::as_validation("encrypted_name", "required"))?;
+        let encrypted_link_key = data
+            .encrypted_link_key
+            .clone()
+            .ok_or_else(|| Error::as_validation("encrypted_link_key", "required"))?;
 
         let file_id = match data.file_id.as_deref() {
             Some(v) => Uuid::parse_str(v)?,
@@ -64,17 +78,17 @@ impl CreateLink {
                 id: ActiveValue::Set(Uuid::new_v4()),
                 user_id: ActiveValue::Set(user_id),
                 file_id: ActiveValue::Set(file_id),
-                signature: ActiveValue::Set(data.signature.clone().unwrap()),
+                signature: ActiveValue::Set(signature.clone()),
                 downloads: ActiveValue::Set(0),
-                encrypted_name: ActiveValue::Set(data.encrypted_name.unwrap()),
-                encrypted_link_key: ActiveValue::Set(data.encrypted_link_key.unwrap()),
+                encrypted_name: ActiveValue::Set(encrypted_name),
+                encrypted_link_key: ActiveValue::Set(encrypted_link_key),
                 encrypted_thumbnail: ActiveValue::Set(data.encrypted_thumbnail),
                 encrypted_file_key: ActiveValue::Set(data.encrypted_file_key),
                 cipher: ActiveValue::Set(normalize_cipher(data.cipher)?),
                 created_at: ActiveValue::Set(Utc::now().timestamp()),
                 expires_at: ActiveValue::Set(data.expires_at),
             },
-            data.signature.unwrap(),
+            signature,
             file_id,
         ))
     }
