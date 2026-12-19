@@ -619,3 +619,87 @@ async fn test_name_hash_endpoint_owner_only() {
     assert_eq!(resp.status(), StatusCode::OK);
     let _ = context;
 }
+
+
+async fn set_quota(db: &entity::DbConn, email: &str, quota: i64) {
+    use entity::{users, ActiveModelTrait, ActiveValue};
+    let user = users::Entity::find()
+        .filter(users::Column::Email.eq(email))
+        .one(db)
+        .await
+        .unwrap()
+        .unwrap();
+    users::ActiveModel {
+        id: ActiveValue::Set(user.id),
+        quota: ActiveValue::Set(Some(quota)),
+        ..Default::default()
+    }
+    .update(db)
+    .await
+    .unwrap();
+}
+
+#[actix_web::test]
+async fn test_editor_replace_content_is_held_to_owner_quota() {
+    let context = context::Context::mock_sqlite().await;
+    let app = test::init_service(server::app(context.clone())).await;
+
+    register_user!(app, context, alice, "alice@example.com");
+    register_user!(app, context, bob, "bob@example.com");
+    let file = create_file!(app, alice, "editor-quota");
+    mark_editable!(app, alice, file.id);
+    grant_role_to!(app, alice, bob, ShareRoleEnum::Editor, file.id);
+
+    // The owner has 1024 bytes in use (the file) and room for 512 more.
+    set_quota(&context.db, "alice@example.com", 1536).await;
+
+    let replace = |size: i64, force: bool| {
+        test::TestRequest::put()
+            .uri(&format!("/api/storage/{}/content", file.id))
+            .cookie(bob.jwt.clone())
+            .set_json(serde_json::json!({ "size": size, "chunks": 1, "force": force }))
+            .to_request()
+    };
+
+    let resp = test::call_service(&app, replace(4096, false)).await;
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body: Value = test::read_body_json(resp).await;
+    assert_eq!(body["message"], "quota_exceeded");
+
+    let resp = test::call_service(&app, replace(1536, false)).await;
+    assert_eq!(
+        resp.status(),
+        StatusCode::OK,
+        "growth within quota is allowed"
+    );
+
+    let resp = test::call_service(&app, replace(100, true)).await;
+    assert_eq!(resp.status(), StatusCode::OK, "shrinking is always allowed");
+}
+
+#[actix_web::test]
+async fn test_owner_replace_content_is_held_to_quota() {
+    let context = context::Context::mock_sqlite().await;
+    let app = test::init_service(server::app(context.clone())).await;
+
+    register_user!(app, context, alice, "alice@example.com");
+    let file = create_file!(app, alice, "owner-quota");
+    mark_editable!(app, alice, file.id);
+    set_quota(&context.db, "alice@example.com", 2048).await;
+
+    let req = test::TestRequest::put()
+        .uri(&format!("/api/storage/{}/content", file.id))
+        .cookie(alice.jwt.clone())
+        .set_json(serde_json::json!({ "size": 4096, "chunks": 1 }))
+        .to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+
+    let req = test::TestRequest::put()
+        .uri(&format!("/api/storage/{}/content", file.id))
+        .cookie(alice.jwt.clone())
+        .set_json(serde_json::json!({ "size": 2048, "chunks": 1 }))
+        .to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+}

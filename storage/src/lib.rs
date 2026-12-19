@@ -1,5 +1,6 @@
 pub(crate) mod allowance;
 pub(crate) mod permission;
+pub(crate) mod quota;
 pub(crate) mod repository;
 
 pub mod data;

@@ -49,6 +49,22 @@ pub(crate) async fn replace_content(
     // DB has actually committed.
     let connection = context.db.begin().await?;
 
+    // The new content is charged to the file's owner, whoever saves it. Only
+    // the growth over the current size counts, since the new version takes
+    // the place of the current one once it finalizes.
+    let current = Repository::new(&connection)
+        .query(claims.sub)
+        .get(file_id)
+        .await?;
+    crate::quota::check_owner_growth(
+        &connection,
+        &context,
+        file_id,
+        current.size.unwrap_or(0),
+        validated.size,
+    )
+    .await?;
+
     let (file, abandoned_pending) = Repository::new(&connection)
         .manage(claims.sub)
         .replace_content(file_id, validated)
