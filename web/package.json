@@ -79,7 +79,7 @@
     "@types/node": "^22.0.0",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vitejs/plugin-vue-jsx": "^5.1.7",
-    "@vue/eslint-config-prettier": "^7.1.0",
+    "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/eslint-config-typescript": "^14.9.0",
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "0.9.1",
