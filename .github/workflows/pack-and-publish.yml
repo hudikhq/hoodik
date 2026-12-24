@@ -59,7 +59,7 @@ jobs:
 
       - name: Extract Tag
         id: tag
-        uses: aaronbarnaby/get-tag@f7756d9337e4f06a36bab3176e3f8287278bd9e7 # v1.0.0
+        uses: aaronbarnaby/get-tag@f15ddb4f5c96ce4d9ad56f41de24ebd550ae7897 # v1.2.0
         continue-on-error: true
         with:
           without_prefix_v: true
