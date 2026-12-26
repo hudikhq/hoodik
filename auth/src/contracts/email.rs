@@ -135,6 +135,22 @@ pub(crate) fn activation_copy(locale: &str) -> ActivationCopy {
         </p>
         "#,
         },
+        "zh" => ActivationCopy {
+            subject_prefix: "账户激活令牌：",
+            pre_header: "点击提供的链接以激活您的账户：",
+            content: r#"
+        <h1>激活您的账户</h1>
+        <p>
+            请点击下方链接以激活您的账户。
+        </p>
+        <p>
+            <a href="{{link}}" class="btn-primary">激活</a>
+        </p>
+        <p>
+            <a href="{{link}}">{{link}}</a>
+        </p>
+        "#,
+        },
         _ => ActivationCopy {
             subject_prefix: "Account activation token: ",
             pre_header: "Click on the provided link to activate your account: ",
