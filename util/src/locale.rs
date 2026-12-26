@@ -2,7 +2,7 @@
 //! set; the API rejects anything else so a stored locale always has email
 //! templates behind it.
 
-pub const SUPPORTED: [&str; 4] = ["en", "fr", "de", "hr"];
+pub const SUPPORTED: [&str; 5] = ["en", "fr", "de", "hr", "zh"];
 
 pub fn is_supported(locale: &str) -> bool {
     SUPPORTED.contains(&locale)

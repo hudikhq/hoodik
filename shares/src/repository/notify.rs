@@ -87,6 +87,25 @@ fn copy(locale: &str) -> Copy {
 </p>
 "#,
         },
+        "zh" => Copy {
+            subject: "Hoodik 上有新文件与您共享",
+            pre_header: "登录以查看与您共享的内容。",
+            content: r#"
+<h1>Hoodik 上有新文件与您共享</h1>
+<p>
+    <strong>{{sender_email}}</strong> 与您共享了一个文件或文件夹。
+</p>
+<p>
+    文件名经过端到端加密——只有您登录后才能解密。请将下方的指纹与发送者通过其他渠道告知您的指纹进行比对，以核实发送者的身份。
+</p>
+<p>
+    发送者指纹：<code>{{sender_fingerprint}}</code>
+</p>
+<p>
+    <a href="{{link}}" class="btn-primary">登录查看</a>
+</p>
+"#,
+        },
         _ => Copy {
             subject: "You have a new shared file on Hoodik",
             pre_header: "Sign in to view what was shared with you.",
