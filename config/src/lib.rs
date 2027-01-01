@@ -12,6 +12,9 @@ use helpers::remove_trailing_slash;
 
 pub use crate::config::Config;
 
+#[cfg(test)]
+pub(crate) static TEST_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 impl Config {
     pub fn get_app_name(&self) -> String {
         self.app.name.clone()

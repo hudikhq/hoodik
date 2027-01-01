@@ -195,12 +195,9 @@ impl EmailConfig {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
-
     use super::*;
+    use crate::TEST_ENV_LOCK as ENV_LOCK;
     use crate::vars::Vars;
-
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     fn with_env<T>(pairs: &[(&str, Option<&str>)], f: impl FnOnce() -> T) -> T {
         let _guard = ENV_LOCK.lock().unwrap_or_else(|poison| poison.into_inner());
