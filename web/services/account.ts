@@ -91,6 +91,12 @@ export async function changePasswordV2(
 }
 
 /**
+ * Prefix the legacy password-change signature is made over. The server checks
+ * the same string (`auth/src/contracts/account.rs`).
+ */
+export const CHANGE_PASSWORD_SIGNATURE_PREFIX = 'hoodik-change-password-v1:'
+
+/**
  * Change the current users password
  */
 export async function changePassword(payload: UnsecureChangePassword): Promise<void> {
@@ -113,7 +119,10 @@ export async function changePassword(payload: UnsecureChangePassword): Promise<v
   if (payload.current_password) {
     data.current_password = payload.current_password
   } else {
-    data.signature = await cryptfns.rsa.sign(kp, payload.password)
+    data.signature = await cryptfns.rsa.sign(
+      kp,
+      `${CHANGE_PASSWORD_SIGNATURE_PREFIX}${payload.password}`
+    )
   }
 
   await Api.post<ChangePassword, void>('/api/auth/account/change-password', undefined, data)

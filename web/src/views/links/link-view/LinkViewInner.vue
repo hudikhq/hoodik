@@ -77,7 +77,8 @@ const load = async () => {
     title.value = `${link.value.name} -- ${window.defaultDocumentTitle}`
   } catch (e) {
     const error = e as ErrorResponse<unknown>
-    if (error?.status === 404) {
+    const expired = error?.status === 401 && error?.body?.message === 'link_expired'
+    if (error?.status === 404 || expired) {
       linkUnavailable.value = true
       unlockError.value = undefined
       return

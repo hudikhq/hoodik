@@ -42,7 +42,11 @@ where
         }
 
         let proved_by_password = verify_password(&user, current_password.as_deref())?;
-        let proved_by_signature = verify_signature(&user, &new_password, signature.as_deref())?;
+        // The signature must cover the password-change context, not the bare
+        // new password, so a signature the key produced for another purpose
+        // cannot stand in as the ownership proof here.
+        let signed_message = format!("{CHANGE_PASSWORD_SIGNATURE_PREFIX}{new_password}");
+        let proved_by_signature = verify_signature(&user, &signed_message, signature.as_deref())?;
 
         // Ownership must be affirmatively proven. Without this, a migrated
         // account (whose `password` column is NULL) would pass `verify_password`
@@ -150,6 +154,10 @@ where
         Ok(Paginated::new(sessions, total))
     }
 }
+
+/// Prefix the legacy password-change signature is made over. The web client
+/// signs the same string (`web/services/account.ts`).
+pub(crate) const CHANGE_PASSWORD_SIGNATURE_PREFIX: &str = "hoodik-change-password-v1:";
 
 /// Verify the current password. Returns `true` only when a password was
 /// supplied and matched. A supplied password against an account with no hash
