@@ -115,6 +115,39 @@ pub(crate) async fn restore(
     let storage = Fs::new(&context.config);
 
     let txn = context.db.begin().await?;
+    // Serialize with the other quota reservations until the restored size
+    // is committed.
+    let _quota_guard = context::instance_quota_lock().lock().await;
+
+    // Restoring a larger version grows the file right away, so it is held
+    // to the owner's and the instance quota like a content replacement.
+    // Requests that restore itself refuses keep their own errors.
+    let current = Repository::new(&txn)
+        .manage(claims.sub)
+        .file(file_id)
+        .await?;
+    if current.is_owner
+        && current.user_id == claims.sub
+        && !current.is_dir()
+        && current.pending_version.is_none()
+        && current.active_version != version
+    {
+        if let Ok(target) = Repository::new(&txn)
+            .versions(claims.sub)
+            .get(file_id, version)
+            .await
+        {
+            crate::quota::check_owner_growth(
+                &txn,
+                context.as_ref(),
+                file_id,
+                current.size.unwrap_or(0),
+                target.size,
+            )
+            .await?;
+        }
+    }
+
     let outcome = Repository::new(&txn)
         .versions(claims.sub)
         .restore(file_id, version)

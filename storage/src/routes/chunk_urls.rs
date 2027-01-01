@@ -192,7 +192,7 @@ pub(crate) async fn upload_urls(
             .await?
         }
         None => {
-            super::upload_tar::enforce_quota_pre_read(&context, &claims, declared_total).await?
+            super::upload_tar::enforce_quota_pre_read(&context, &claims, &file, declared_total).await?
         }
     }
 

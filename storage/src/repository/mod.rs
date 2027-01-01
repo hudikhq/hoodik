@@ -94,6 +94,61 @@ where
             .unwrap_or(0))
     }
 
+    /// Bytes reserved by content replacements that are staged but not yet
+    /// finalized. A pending replacement keeps the active `size` until it
+    /// finalizes, so the growth it will add (`pending_size` over `size`, when
+    /// positive) is counted here and charged by the quota checks. Pass the
+    /// owner to scope it to one user, or `None` for the whole instance.
+    /// `exclude` leaves out one file, for checks that charge that file's own
+    /// pending growth separately.
+    pub(crate) async fn reserved_pending_growth(
+        &self,
+        owner: Option<Uuid>,
+        exclude: Option<Uuid>,
+    ) -> AppResult<i64> {
+        let mut query = user_files::Entity::find()
+            .filter(user_files::Column::IsOwner.eq(true))
+            .join(JoinType::InnerJoin, user_files::Relation::Files.def())
+            .filter(files::Column::PendingVersion.is_not_null());
+
+        if let Some(owner) = owner {
+            query = query.filter(user_files::Column::UserId.eq(owner));
+        }
+        if let Some(exclude) = exclude {
+            query = query.filter(files::Column::Id.ne(exclude));
+        }
+
+        let rows = query
+            .select_only()
+            .column(files::Column::Size)
+            .column(files::Column::PendingSize)
+            .into_tuple::<(Option<i64>, Option<i64>)>()
+            .all(self.connection)
+            .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|(size, pending_size)| {
+                pending_size
+                    .unwrap_or(0)
+                    .saturating_sub(size.unwrap_or(0).max(0))
+                    .max(0)
+            })
+            .fold(0i64, |acc, growth| acc.saturating_add(growth)))
+    }
+
+    /// [`Self::instance_used_space`] plus the growth reserved by staged, not
+    /// yet finalized content replacements across the instance, leaving out
+    /// `exclude`.
+    pub(crate) async fn instance_used_space_with_pending(
+        &self,
+        exclude: Option<Uuid>,
+    ) -> AppResult<i64> {
+        let used = self.instance_used_space().await?;
+        let reserved = self.reserved_pending_growth(None, exclude).await?;
+        Ok(used.saturating_add(reserved))
+    }
+
     /// Load the file from the database by its id
     pub(crate) async fn by_id<V>(&self, id: V, user_id: Uuid) -> AppResult<AppFile>
     where

@@ -166,6 +166,22 @@ async fn upload_one_chunk(
         // is redundant there, but keeping it uniform avoids a branch.
         use entity::TransactionTrait;
         let txn = context.db.begin().await?;
+        // A staged replacement commits its pending size here. Re-check the
+        // quota under the reservation lock; when it no longer fits, take this
+        // last chunk back out so the client can retry once space is freed.
+        let _quota_guard = context::instance_quota_lock().lock().await;
+        if let Err(e) = crate::quota::check_pending_commit(&txn, context.as_ref(), &file).await {
+            drop(txn);
+            if versioned {
+                storage
+                    .remove_chunk_v(&file, file.target_version(), chunk)
+                    .await?;
+            } else {
+                storage.remove_chunk(&file, chunk).await?;
+            }
+            evict_file(file_id).await;
+            return Err(e);
+        }
         let (mut finished_file, pruned) = Repository::new(&txn)
             .manage(claims.sub())
             .finish(&file, context.config.app.max_file_versions)

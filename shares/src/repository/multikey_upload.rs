@@ -707,7 +707,20 @@ pub(crate) async fn owner_used_space(repo: &Repository<'_>, user_id: Uuid) -> Ap
         .filter(files::Column::Id.is_in(file_ids))
         .all(&repo.context.db)
         .await?;
-    Ok(files.iter().filter_map(|f| f.size).sum())
+    let active: i64 = files.iter().filter_map(|f| f.size).sum();
+    // Staged content replacements keep the active size until they finalize,
+    // so the growth they reserved counts here as it does on create.
+    let reserved: i64 = files
+        .iter()
+        .filter(|f| f.pending_version.is_some())
+        .map(|f| {
+            f.pending_size
+                .unwrap_or(0)
+                .saturating_sub(f.size.unwrap_or(0).max(0))
+                .max(0)
+        })
+        .sum();
+    Ok(active.saturating_add(reserved))
 }
 
 /// Bytes charged to the whole instance: the declared size of every file,
@@ -724,10 +737,32 @@ async fn instance_used_space(repo: &Repository<'_>) -> AppResult<i64> {
         .one(&repo.context.db)
         .await?;
 
-    Ok(bytes
+    let active: i64 = bytes
         .unwrap_or_default()
         .map(|numeric| numeric.into())
-        .unwrap_or(0))
+        .unwrap_or(0);
+
+    let pending = user_files::Entity::find()
+        .select_only()
+        .filter(user_files::Column::IsOwner.eq(true))
+        .join(JoinType::InnerJoin, user_files::Relation::Files.def())
+        .filter(files::Column::PendingVersion.is_not_null())
+        .column(files::Column::Size)
+        .column(files::Column::PendingSize)
+        .into_tuple::<(Option<i64>, Option<i64>)>()
+        .all(&repo.context.db)
+        .await?;
+    let reserved = pending
+        .into_iter()
+        .map(|(size, pending_size)| {
+            pending_size
+                .unwrap_or(0)
+                .saturating_sub(size.unwrap_or(0).max(0))
+                .max(0)
+        })
+        .fold(0i64, |acc, growth| acc.saturating_add(growth));
+
+    Ok(active.saturating_add(reserved))
 }
 
 fn build_new_file(

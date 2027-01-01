@@ -31,30 +31,36 @@ pub(crate) async fn create(
     ) = data.into_inner().into_active_model()?;
 
     let repository = Repository::new(&connection);
+    let user_quota = claims.get_quota(&context).await;
 
-    if let Some(quota) = claims.get_quota(&context).await {
-        let used_space = repository.query(claims.sub).used_space().await? + file_size;
+    // Held until the transaction commits so bytes reserved here, including
+    // staged content replacements, are visible to the next write before it
+    // reads the totals. Taken whenever either quota applies.
+    let _quota_guard = if user_quota.is_some()
+        || context.config.app.storage_instance_quota_bytes.is_some()
+    {
+        Some(instance_quota_lock().lock().await)
+    } else {
+        None
+    };
+
+    if let Some(quota) = user_quota {
+        let used_space =
+            repository.query(claims.sub).used_space_with_pending(None).await? + file_size;
 
         if used_space > quota as i64 {
             return Err(Error::BadRequest("quota_exceeded".to_string()));
         }
     }
 
-    // Held until the transaction commits so the reserved bytes are visible to
-    // the next create before it reads the instance total.
-    let _instance_guard = match context.config.app.storage_instance_quota_bytes {
-        Some(instance_quota) => {
-            let guard = instance_quota_lock().lock().await;
-            let used_space = repository.instance_used_space().await? + file_size;
+    if let Some(instance_quota) = context.config.app.storage_instance_quota_bytes {
+        let used_space = repository.instance_used_space_with_pending(None).await? + file_size;
 
             if used_space > instance_quota as i64 {
                 return Err(Error::BadRequest("quota_exceeded".to_string()));
             }
 
-            Some(guard)
-        }
-        None => None,
-    };
+    }
 
     let manage = repository.manage(claims.sub);
 
