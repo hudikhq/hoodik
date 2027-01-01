@@ -441,6 +441,9 @@ mod test {
 
     #[test]
     fn test_workers_var() {
+        let _guard = crate::TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
         let mut vars = Vars::create("test", "0.1.0", "test");
 
         // Unset: stays None so Actix keeps its one-worker-per-CPU default.
@@ -458,6 +461,9 @@ mod test {
 
     #[test]
     fn test_storage_instance_quota_bytes_var() {
+        let _guard = crate::TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
         let mut vars = Vars::create("test", "0.1.0", "test");
 
         // Unset: stays None so only per-user quotas apply.

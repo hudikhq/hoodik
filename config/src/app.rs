@@ -328,13 +328,11 @@ fn prepare_dir(path: &str, readonly_message: &str) -> String {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
-    use std::sync::Mutex;
 
     use super::*;
+    use crate::TEST_ENV_LOCK as ENV_LOCK;
     use crate::ssl::SslConfig;
     use crate::vars::Vars;
-
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     struct RmDir(PathBuf);
 
