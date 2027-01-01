@@ -3,6 +3,7 @@
 //! OPAQUE accounts stay on the PAKE flow.
 
 #[path = "./helpers.rs"]
+#[allow(dead_code)]
 mod helpers;
 
 use actix_web::test;

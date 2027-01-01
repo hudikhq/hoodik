@@ -82,6 +82,14 @@ describe('LinkViewInner — revoked / unavailable link handling', () => {
     expect(wrapper.text()).toContain('Link expired or removed')
   })
 
+  it('renders_unavailable_panel_when_metadata_endpoint_reports_expired_link', async () => {
+    const store = fakeLinksStore(() => Promise.reject(fakeError(401, 'link_expired')))
+    const wrapper = await mountInner('deadbeef', store)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="link-unavailable"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Link expired or removed')
+  })
+
   it('renders_unlock_form_when_no_link_key_is_present_in_url', async () => {
     // No key in fragment = the user typed the URL without the #linkKey
     // suffix. The unlock form prompts them for it; we never call the

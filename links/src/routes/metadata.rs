@@ -1,7 +1,8 @@
-use actix_web::{route, web, HttpRequest, HttpResponse};
+use actix_web::{route, web, FromRequest, HttpRequest, HttpResponse};
+use auth::data::authenticated::Authenticated;
 use context::Context;
 use entity::Uuid;
-use error::AppResult;
+use error::{AppResult, Error};
 
 use crate::repository::Repository;
 
@@ -18,6 +19,18 @@ pub(crate) async fn metadata(
     let link_id: Uuid = util::actix::path_var(&req, "link_id")?;
     let repository = Repository::new(&context);
     let link = repository.get(link_id).await?;
+
+    if link.is_expired() {
+        // The owner still reads expired links from their own listing to load
+        // thumbnails. Everyone else gets the same answer as the download route.
+        let is_owner = match Authenticated::extract(&req).await {
+            Ok(authenticated) => authenticated.user.id == link.owner_id,
+            Err(_) => false,
+        };
+        if !is_owner {
+            return Err(Error::Unauthorized("link_expired".to_string()));
+        }
+    }
 
     Ok(HttpResponse::Ok().json(link))
 }
