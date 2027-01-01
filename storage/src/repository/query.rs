@@ -39,6 +39,17 @@ where
         self.used_bytes_where(true).await
     }
 
+    /// [`Self::used_space`] plus the growth reserved by this user's staged,
+    /// not yet finalized content replacements, leaving out `exclude`.
+    pub(crate) async fn used_space_with_pending(&self, exclude: Option<Uuid>) -> AppResult<i64> {
+        let used = self.used_space().await?;
+        let reserved = self
+            .repository
+            .reserved_pending_growth(Some(self.user_id), exclude)
+            .await?;
+        Ok(used.saturating_add(reserved))
+    }
+
     async fn used_bytes_where(&self, is_owner: bool) -> AppResult<i64> {
         let user_id = self.user_id;
 

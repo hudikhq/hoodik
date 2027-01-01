@@ -49,6 +49,11 @@ pub(crate) async fn replace_content(
     // DB has actually committed.
     let connection = context.db.begin().await?;
 
+    // Serialize with the other quota reservations until this pending size is
+    // recorded, so two replacements staged at once cannot both claim the
+    // same free space.
+    let _quota_guard = context::instance_quota_lock().lock().await;
+
     // The new content is charged to the file's owner, whoever saves it. Only
     // the growth over the current size counts, since the new version takes
     // the place of the current one once it finalizes.

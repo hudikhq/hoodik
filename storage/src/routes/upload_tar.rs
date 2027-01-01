@@ -73,13 +73,13 @@ pub(crate) async fn upload_tar(
     // inside [`stream_tar_into_storage`] catches over-quota mid-stream.
     let advertised_body_len = content_length_header(&req);
     if let Some(advertised) = advertised_body_len {
-        enforce_quota_pre_read(&context, &claims, advertised).await?;
+        enforce_quota_pre_read(&context, &claims, &file, advertised).await?;
     }
 
     let versioned = file.use_versioned_layout();
     let storage = Fs::new(&context.config);
 
-    let remaining_quota = remaining_quota_bytes(&context, &claims).await;
+    let remaining_quota = remaining_quota_bytes(&context, &claims, &file).await;
 
     // What the version already holds, so each entry is checked against the
     // bytes its declared size allows (see `crate::allowance`).
@@ -296,12 +296,16 @@ fn content_length_header(req: &HttpRequest) -> Option<u64> {
 pub(super) async fn enforce_quota_pre_read(
     context: &Context,
     claims: &StorageClaims,
+    file: &AppFile,
     advertised: u64,
 ) -> AppResult<()> {
+    // Staged replacements reserve their growth until they finalize. The file
+    // being uploaded is left out: its own declared size is already charged.
+    let exclude = file.pending_version.map(|_| file.id);
     if let Some(quota) = claims.get_quota(context).await {
         let used = Repository::new(&context.db)
             .query(claims.sub())
-            .used_space()
+            .used_space_with_pending(exclude)
             .await?;
         if used.saturating_add(advertised as i64) > quota as i64 {
             return Err(Error::BadRequest("quota_exceeded".to_string()));
@@ -309,7 +313,9 @@ pub(super) async fn enforce_quota_pre_read(
     }
 
     if let Some(instance_quota) = context.config.app.storage_instance_quota_bytes {
-        let used = Repository::new(&context.db).instance_used_space().await?;
+        let used = Repository::new(&context.db)
+            .instance_used_space_with_pending(exclude)
+            .await?;
         if used.saturating_add(advertised as i64) > instance_quota as i64 {
             return Err(Error::BadRequest("quota_exceeded".to_string()));
         }
@@ -322,13 +328,18 @@ pub(super) async fn enforce_quota_pre_read(
 /// tighter of the per-user and per-instance quotas. `None` means "no quota"
 /// (e.g. a transfer token on an instance with no instance ceiling) — in which
 /// case the running-total check is a no-op.
-async fn remaining_quota_bytes(context: &Context, claims: &StorageClaims) -> Option<i64> {
+async fn remaining_quota_bytes(
+    context: &Context,
+    claims: &StorageClaims,
+    file: &AppFile,
+) -> Option<i64> {
     let mut remaining: Option<i64> = None;
+    let exclude = file.pending_version.map(|_| file.id);
 
     if let Some(quota) = claims.get_quota(context).await {
         let used = Repository::new(&context.db)
             .query(claims.sub())
-            .used_space()
+            .used_space_with_pending(exclude)
             .await
             .unwrap_or(0);
         remaining = Some((quota as i64).saturating_sub(used));
@@ -336,7 +347,7 @@ async fn remaining_quota_bytes(context: &Context, claims: &StorageClaims) -> Opt
 
     if let Some(instance_quota) = context.config.app.storage_instance_quota_bytes {
         let used = Repository::new(&context.db)
-            .instance_used_space()
+            .instance_used_space_with_pending(exclude)
             .await
             .unwrap_or(0);
         let instance_remaining = (instance_quota as i64).saturating_sub(used);
@@ -394,6 +405,11 @@ pub(super) async fn finalize_file(
 
     use entity::TransactionTrait;
     let txn = context.db.begin().await?;
+    // A staged replacement commits its pending size here. Re-check the quota
+    // under the reservation lock so a replacement staged before its growth
+    // was reserved cannot push the owner or the instance past the quota.
+    let _quota_guard = context::instance_quota_lock().lock().await;
+    crate::quota::check_pending_commit(&txn, context, file).await?;
     let (mut finished_file, pruned) = Repository::new(&txn)
         .manage(claims.sub())
         .finish(file, context.config.app.max_file_versions)
