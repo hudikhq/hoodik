@@ -9,6 +9,10 @@ export default mergeConfig(
     // Tests exercise the wasm pipeline straight from the build output, so
     // they never depend on the copy step that syncs node_modules/transfer
     // for the dev server (and never run against a stale copy).
+    // vite-plugin-wasm 3.6 detects Vitest by checking for a plugin named 'vitest',
+    // which Vitest 5 no longer registers under that exact name. Register a no-op
+    // marker plugin here (test-only) so .wasm imports keep using base64 data URIs.
+    plugins: [{ name: 'vitest' }],
     resolve: {
       alias: {
         transfer: fileURLToPath(new URL('../transfer/pkg', import.meta.url))
