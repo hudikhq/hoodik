@@ -1332,12 +1332,12 @@
     "@rolldown/pluginutils" "^1.1.2"
     "@vue/babel-plugin-jsx" "^2.0.1"
 
-"@vitejs/plugin-vue@6.1.2", "@vitejs/plugin-vue@^6.1.2":
-  version "6.1.2"
-  resolved "https://registry.yarnpkg.com/@vitejs/plugin-vue/-/plugin-vue-6.1.2.tgz#c235fb3bcc570422bf6df988f9db9733e0df9fe0"
-  integrity sha512-y8jggAgWIHNKA9/L15iEosqYrxIev4pj2akrYMfJ2VSLpLjRSJOakEj36g/QF1pxwN+I68B1PfayJ6kPREBdAA==
+"@vitejs/plugin-vue@6.0.11", "@vitejs/plugin-vue@^6.1.2":
+  version "6.0.11"
+  resolved "https://registry.yarnpkg.com/@vitejs/plugin-vue/-/plugin-vue-6.0.11.tgz#a4003b3e34f9a3d6808143778545b6c1fc1b69eb"
+  integrity sha512-m48lskIUJGlB6qUiYhDMI8nd2ngeidz2U4nKTjqI13cFMu5rH8JeEILPkDtK9Fk/TjBA2pkj8AlbenqDaKu+ww==
   dependencies:
-    "@rolldown/pluginutils" "^1.1.2"
+    "@rolldown/pluginutils" "^1.0.1"
 
 "@vitest/mocker@5.1.2":
   version "5.1.2"
@@ -5376,10 +5376,10 @@ vue-tsc@^3.4.5:
     "@volar/typescript" "2.5.0-alpha.3"
     "@vue/language-core" "3.4.5"
 
-vue3-pdf-app@^1.0.3:
-  version "1.0.3"
-  resolved "https://registry.yarnpkg.com/vue3-pdf-app/-/vue3-pdf-app-1.0.3.tgz#2f4ad738d7d86e8082a1aacbe498c5a08cb4d226"
-  integrity sha512-qegWTIF4wYKiocZ3KreB70wRXhqSdXWbdERDyyKzT7d5PbjKbS9tD6vaKkCqh3PzTM84NyKPYrQ3iuwJb60YPQ==
+vue3-pdf-app@^2.0.1:
+  version "2.0.1"
+  resolved "https://registry.yarnpkg.com/vue3-pdf-app/-/vue3-pdf-app-2.0.1.tgz#bfac6d904948793b5a3f0a11c9f4232a463c939d"
+  integrity sha512-mhAN0/IZxmwYiJKlqfOZ7cQuL6vf9Wz6+tRxwla+ssT6KGTJDiYrl9cQTwWJRwQ56Fjjg29soXMXh5DD/8XiLQ==
 
 vue@3.5.46, vue@^3.5.48:
   version "3.5.46"
