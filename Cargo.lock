@@ -1004,6 +1004,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e6b5a3d9bda2e132aec757c1f3c554af5c0941fda1ba485c33778803ac8b7b79"
 dependencies = [
  "ahash",
+ "async-lock",
  "cached_proc_macro",
  "cached_proc_macro_types",
  "hashbrown 0.17.0",
