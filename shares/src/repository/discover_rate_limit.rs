@@ -9,8 +9,9 @@
 
 use std::collections::VecDeque;
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
-use cached::{Cached, TimedSizedCache};
+use cached::{Cached, LruTtlCache};
 use entity::Uuid;
 
 const WINDOW_SECONDS: i64 = 60;
@@ -21,7 +22,7 @@ const REQUESTS_PER_WINDOW: usize = 20;
 /// underlying `TimedSizedCache` lifespan without leaking memory.
 type Bucket = VecDeque<i64>;
 
-type Cache = Mutex<TimedSizedCache<Uuid, Bucket>>;
+type Cache = Mutex<LruTtlCache<Uuid, Bucket>>;
 
 static DISCOVER_CACHE: OnceLock<Cache> = OnceLock::new();
 
@@ -30,7 +31,7 @@ fn cache() -> &'static Cache {
         // 10_000 distinct callers per minute is comfortably above any
         // realistic working set; bucket lifespan matches the window so
         // an idle caller's bucket evicts cleanly.
-        Mutex::new(TimedSizedCache::with_size_and_lifespan(10_000, WINDOW_SECONDS as u64))
+        Mutex::new(LruTtlCache::new(10_000, Duration::from_secs(WINDOW_SECONDS as u64)))
     })
 }
 
