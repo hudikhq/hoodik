@@ -1,6 +1,7 @@
 use error::{AppResult, Error};
 use rcgen::generate_simple_self_signed;
 use rustls::ServerConfig;
+use std::sync::Arc;
 use rustls_pemfile::{certs, pkcs8_private_keys};
 use std::{
     fs::File,
@@ -61,7 +62,12 @@ impl SslConfig {
 
     /// Build a rustls server config from the provided cert and key files through the environment
     pub fn build_rustls_config(&self, names: Vec<String>) -> AppResult<ServerConfig> {
-        let config = ServerConfig::builder().with_no_client_auth();
+        #[allow(deprecated)]
+        let provider = rustls::crypto::ring::default_provider();
+        let config = ServerConfig::builder_with_provider(Arc::new(provider))
+            .with_safe_default_protocol_versions()
+            .map_err(Error::from)?
+            .with_no_client_auth();
 
         let (cert_file, key_file) = self.load_or_generate(names)?;
 
