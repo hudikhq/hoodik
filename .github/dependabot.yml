@@ -8,6 +8,10 @@ updates:
     groups:
       cargo-minor-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # ascon-aead >= 0.5 drops Ascon-128a, which is required to decrypt existing data.
+      - dependency-name: "ascon-aead"
+        versions: [">= 0.5.0"]
 
   - package-ecosystem: "npm"
     directory: "/"
