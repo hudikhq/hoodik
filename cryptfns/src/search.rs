@@ -17,7 +17,7 @@
 //! deduplication.
 
 use hkdf::Hkdf;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Sha256, Sha512};
 
 use crate::error::{CryptoResult, Error};
