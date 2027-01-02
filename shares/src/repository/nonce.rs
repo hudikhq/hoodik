@@ -3,17 +3,18 @@
 //! timestamp passes the window check is guaranteed to find its nonce in
 //! the cache if a sibling request used the same nonce.
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
-use cached::{Cached, TimedSizedCache};
+use cached::{Cached, LruTtlCache};
 use entity::Uuid;
 
-type Cache = Mutex<TimedSizedCache<(Uuid, [u8; 16]), i64>>;
+type Cache = Mutex<LruTtlCache<(Uuid, [u8; 16]), i64>>;
 
 static NONCE_CACHE: OnceLock<Cache> = OnceLock::new();
 
 fn cache() -> &'static Cache {
     NONCE_CACHE
-        .get_or_init(|| Mutex::new(TimedSizedCache::with_size_and_lifespan(100_000, 600)))
+        .get_or_init(|| Mutex::new(LruTtlCache::new(100_000, Duration::from_secs(600))))
 }
 
 /// True iff the `(sender, nonce)` pair was seen within the 10-minute
