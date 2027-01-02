@@ -985,10 +985,10 @@
   resolved "https://registry.yarnpkg.com/@one-ini/wasm/-/wasm-0.2.1.tgz#5e85cbb433460b23aaa18ac024cd1a556e9e5df9"
   integrity sha512-TUqERXGNTifZ9y2g3wPxQrw3HpHv/02DsW3D90T9x0hhonrL1ZqpSmNrU2XkoIq0fP1N6gZfVQzy2Fw1ZvGBNg==
 
-"@openpgp/asmcrypto.js@^2.3.3-0":
-  version "2.3.3-0"
-  resolved "https://registry.yarnpkg.com/@openpgp/asmcrypto.js/-/asmcrypto.js-2.3.3-0.tgz#b7b00a608094c54380f1363091a7694be24055f6"
-  integrity sha512-1jhJ5dld5XgaNEZ3WakXnUs6XhVXSeWPUXP44bxoVXtFN5DcEPhdm5kM/wuuJlPSDeqVwDjh6becPHiJPqIsvg==
+"@openpgp/asmcrypto.js@^3.1.0":
+  version "3.1.0"
+  resolved "https://registry.yarnpkg.com/@openpgp/asmcrypto.js/-/asmcrypto.js-3.1.0.tgz#f203140b8df748045310b8986526da2ba024c740"
+  integrity sha512-LlQZE/Vtkx/KFnJxg7BB0iwD7oYKDeC8eRECHxKLhYyL2Ad0+xT137VZwv8SZTJB2euPqpx7xkj04ieV0Q665w==
 
 "@otplib/core@13.6.0":
   version "13.6.0"
@@ -1505,12 +1505,12 @@
     "@rolldown/pluginutils" "^1.1.2"
     "@vue/babel-plugin-jsx" "^2.0.1"
 
-"@vitejs/plugin-vue@6.1.2", "@vitejs/plugin-vue@^6.1.2":
-  version "6.1.2"
-  resolved "https://registry.yarnpkg.com/@vitejs/plugin-vue/-/plugin-vue-6.1.2.tgz#c235fb3bcc570422bf6df988f9db9733e0df9fe0"
-  integrity sha512-y8jggAgWIHNKA9/L15iEosqYrxIev4pj2akrYMfJ2VSLpLjRSJOakEj36g/QF1pxwN+I68B1PfayJ6kPREBdAA==
+"@vitejs/plugin-vue@6.0.11", "@vitejs/plugin-vue@^6.1.2":
+  version "6.0.11"
+  resolved "https://registry.yarnpkg.com/@vitejs/plugin-vue/-/plugin-vue-6.0.11.tgz#a4003b3e34f9a3d6808143778545b6c1fc1b69eb"
+  integrity sha512-m48lskIUJGlB6qUiYhDMI8nd2ngeidz2U4nKTjqI13cFMu5rH8JeEILPkDtK9Fk/TjBA2pkj8AlbenqDaKu+ww==
   dependencies:
-    "@rolldown/pluginutils" "^1.1.2"
+    "@rolldown/pluginutils" "^1.0.1"
 
 "@vitest/mocker@5.1.2":
   version "5.1.2"
