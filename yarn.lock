@@ -797,20 +797,7 @@
   resolved "https://registry.yarnpkg.com/@mdi/js/-/js-7.4.47.tgz#7d8a4edc9631bffeed80d1ec784f9beae559a76a"
   integrity sha512-KPnNOtm5i2pMabqZxpUz7iQf+mfrYZyKCZ8QNz85czgEt7cuHcGorWfdzUMWYA0SD+a6Hn4FmJ+YhzzzjkTZrQ==
 
-"@milkdown/core@7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/core/-/core-7.28.0.tgz#0a57e660c7054ebb9ce44d79c24ec8e173b488b7"
-  integrity sha512-AFdCTfiKhyFXS0qkkSEOcoT4Qfksg4LyjgUbLeAJabgG4YMUoyBpARBiBf9zF9ifCPxLAL6ECNF1ZAQxZgwH3Q==
-  dependencies:
-    "@milkdown/ctx" "7.28.0"
-    "@milkdown/exception" "7.28.0"
-    "@milkdown/prose" "7.28.0"
-    "@milkdown/transformer" "7.28.0"
-    remark-parse "^11.0.0"
-    remark-stringify "^11.0.0"
-    unified "^11.0.3"
-
-"@milkdown/core@7.28.1", "@milkdown/core@^7.28.0":
+"@milkdown/core@7.28.1", "@milkdown/core@^7.28.1":
   version "7.28.1"
   resolved "https://registry.yarnpkg.com/@milkdown/core/-/core-7.28.1.tgz#f11da74ddb6e6df141ec9a891e2c482a2cf89207"
   integrity sha512-Myj7bdRZ/lnqeFUWaOeLcxhO3CzP+UHFMSBzLZDLIQ8or4abfxqwpybk186Rhdzt5tWwNAVTL60wNYLKGuzUaQ==
@@ -823,82 +810,51 @@
     remark-stringify "^11.0.0"
     unified "^11.0.3"
 
-"@milkdown/ctx@7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/ctx/-/ctx-7.28.0.tgz#514a3f78ff235e7dce93109e2803853390e73c55"
-  integrity sha512-c7K2T7EHENyiuqhZb9ySEIOIZrrEb96y0hY7qkpBxlRLZfiAGdiQ63qLZqdBYJhEeCBAeGsnQ7j7gEuwKofcnw==
-  dependencies:
-    "@milkdown/exception" "7.28.0"
-
-"@milkdown/ctx@7.28.1", "@milkdown/ctx@^7.23.1":
+"@milkdown/ctx@7.28.1", "@milkdown/ctx@^7.28.1":
   version "7.28.1"
   resolved "https://registry.yarnpkg.com/@milkdown/ctx/-/ctx-7.28.1.tgz#dc9b574d0c2cc182bdbf37a56dc9671154317ab1"
   integrity sha512-n8rG2EI3t1qXz0c59GM+HiEmGci6N6w951CsHqCIyaYUx8BKk2bwYIySvsmH9iukRmZxxDFPWIFjc+p0a449yA==
   dependencies:
     "@milkdown/exception" "7.28.1"
 
-"@milkdown/exception@7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/exception/-/exception-7.28.0.tgz#4ca8ffd682a9d108c759969be635b87725e8cc0c"
-  integrity sha512-vJBSskAnMwqHPveRYiTLccOPgXVYMxOTmlYQGIzyaWRjdfCLO+wHE7iof9IxJ7QC6y6lkoFuUl/lc0RfVSv1MQ==
-
 "@milkdown/exception@7.28.1":
   version "7.28.1"
   resolved "https://registry.yarnpkg.com/@milkdown/exception/-/exception-7.28.1.tgz#9b1351281d9ba5c95367cb0e746747fad9c563f3"
   integrity sha512-75QZPPIAG/jdTcg3P6YX/pdwgiDRi7pEpXAMGPjh9BVKyPbDJeDFpzcT/RaBzXhsPTnDglis3cFg9JL0MKKK2Q==
 
-"@milkdown/plugin-history@^7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/plugin-history/-/plugin-history-7.28.0.tgz#c9db683ee17195bc629b7573b9e3a71738de5989"
-  integrity sha512-Fz97Il6IkAvbOy/pqalsXHsm+vFHbR8i1D/c2gMRzpnDmTdzyxFf9X5PVe3SLMFg+uHDOUT3q6rfL7HvydXLVw==
+"@milkdown/plugin-history@^7.28.1":
+  version "7.28.1"
+  resolved "https://registry.yarnpkg.com/@milkdown/plugin-history/-/plugin-history-7.28.1.tgz#f6d05d4f0a92a1ea70217434fbcd5aa48b820650"
+  integrity sha512-XSwdRCdKBU6dJIg7CN5ncZCZNbjiDrodseMNU3JMyh1OxPq1ljt8/GfgIe+g6kDH6/sVKmADgSlSxQcXNuML0g==
   dependencies:
-    "@milkdown/core" "7.28.0"
-    "@milkdown/ctx" "7.28.0"
-    "@milkdown/prose" "7.28.0"
-    "@milkdown/utils" "7.28.0"
+    "@milkdown/core" "7.28.1"
+    "@milkdown/ctx" "7.28.1"
+    "@milkdown/prose" "7.28.1"
+    "@milkdown/utils" "7.28.1"
 
-"@milkdown/plugin-listener@^7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/plugin-listener/-/plugin-listener-7.28.0.tgz#06bec3a9a3492b13e6cc6e30966f5a8f72938de3"
-  integrity sha512-vH2xEvPZHBHPNLiAHmL/3YIREAGucrn4veejRtneA4siIEGFHTznx69KePHr6zddQvcoF83+VkDD34k6rkc6fQ==
+"@milkdown/plugin-listener@^7.28.1":
+  version "7.28.1"
+  resolved "https://registry.yarnpkg.com/@milkdown/plugin-listener/-/plugin-listener-7.28.1.tgz#22dddcebab15b5e82b3c9b4c1319e170099c43cb"
+  integrity sha512-qJpieb0J/v7Y2IewSon4/2XL5o5NPZrcEvJsUQeX2uLyMePQcj6fjQKqaHf7CpKGVrDQi/9Fhu5LIMTOs4hn1g==
   dependencies:
-    "@milkdown/core" "7.28.0"
-    "@milkdown/ctx" "7.28.0"
-    "@milkdown/prose" "7.28.0"
+    "@milkdown/core" "7.28.1"
+    "@milkdown/ctx" "7.28.1"
+    "@milkdown/prose" "7.28.1"
     "@types/lodash-es" "^4.17.12"
     lodash-es "^4.17.21"
 
-"@milkdown/plugin-prism@^7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/plugin-prism/-/plugin-prism-7.28.0.tgz#2147eeb5979acd1144e12a03f2192416874aa711"
-  integrity sha512-ssoCHX0zDJkDYlo9W37FCp76emQfvb3ugC0DWql0tosK1hYcaXWRznR9okqaftQFKTNEKZWMXbyF1gC11SAY3Q==
+"@milkdown/plugin-prism@^7.28.1":
+  version "7.28.1"
+  resolved "https://registry.yarnpkg.com/@milkdown/plugin-prism/-/plugin-prism-7.28.1.tgz#af82c29cdf80bd1c883fdfe75a45ecf4c58284b3"
+  integrity sha512-jv+if6HAKSKuB+fX9fRr/tMsg/2Nn6yQYG7wqGgYiU8rjvFq6Iw7ib0pil5wrpUZfMcklxKKx3qIsgR2IZYG9A==
   dependencies:
-    "@milkdown/ctx" "7.28.0"
-    "@milkdown/prose" "7.28.0"
-    "@milkdown/utils" "7.28.0"
+    "@milkdown/ctx" "7.28.1"
+    "@milkdown/prose" "7.28.1"
+    "@milkdown/utils" "7.28.1"
     "@types/hast" "^3.0.4"
     refractor "^5.0.0"
 
-"@milkdown/preset-commonmark@7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/preset-commonmark/-/preset-commonmark-7.28.0.tgz#92e959b72850fb88cbaaa1bde15a078935909208"
-  integrity sha512-t5A6Q/pTf5GYTKNcuEcqruejO4lj/CxJoE8a2hXkG24ytUhzEmpelSsCv1TwwCF9t/EZG5d2aL9AM9asWU5rBQ==
-  dependencies:
-    "@milkdown/core" "7.28.0"
-    "@milkdown/ctx" "7.28.0"
-    "@milkdown/exception" "7.28.0"
-    "@milkdown/prose" "7.28.0"
-    "@milkdown/transformer" "7.28.0"
-    "@milkdown/utils" "7.28.0"
-    mdast-util-from-markdown "^2.0.0"
-    mdast-util-to-markdown "^2.2.0"
-    mdast-util-to-markdown-cjk-friendly "^1.0.2"
-    micromark-extension-cjk-friendly "^2.0.2"
-    remark-inline-links "^7.0.0"
-    unist-util-visit "^5.0.0"
-    unist-util-visit-parents "^6.0.1"
-
-"@milkdown/preset-commonmark@^7.28.0":
+"@milkdown/preset-commonmark@7.28.1", "@milkdown/preset-commonmark@^7.28.1":
   version "7.28.1"
   resolved "https://registry.yarnpkg.com/@milkdown/preset-commonmark/-/preset-commonmark-7.28.1.tgz#8f6c487d9781be86308ca5063edf8f988e71a64b"
   integrity sha512-Jaud39p9LRSmn4sC+yBrGBc0eUcc2QrVxRe7rgk1ruJjExRMmjB1SBbyEBPKzxj9tEOhwfFlSp6qwb4oE0vsqg==
@@ -917,42 +873,22 @@
     unist-util-visit "^5.0.0"
     unist-util-visit-parents "^6.0.1"
 
-"@milkdown/preset-gfm@^7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/preset-gfm/-/preset-gfm-7.28.0.tgz#034c2797bd6e55855d024db397d4e2ee2ff40336"
-  integrity sha512-iw2tOShUcIb7s6um8C/Kf+dve1hDSTOLMiAzF97K3ia3m0qJMONztAlAn9EzQGn2ne4ZipezYSPVBevwcBdbTw==
+"@milkdown/preset-gfm@^7.28.1":
+  version "7.28.1"
+  resolved "https://registry.yarnpkg.com/@milkdown/preset-gfm/-/preset-gfm-7.28.1.tgz#a1d7df5653b5462a1b0f4ec853868a494316b38a"
+  integrity sha512-4aux0SsEV7/aB3Z7LTEf1gbPtKu7YaX9ZCFpIoK298WrmSEe3cUvdgH7TOPL3DF9ToujObsixrNU+PPGwHNpaw==
   dependencies:
-    "@milkdown/core" "7.28.0"
-    "@milkdown/ctx" "7.28.0"
-    "@milkdown/exception" "7.28.0"
-    "@milkdown/preset-commonmark" "7.28.0"
-    "@milkdown/prose" "7.28.0"
-    "@milkdown/transformer" "7.28.0"
-    "@milkdown/utils" "7.28.0"
+    "@milkdown/core" "7.28.1"
+    "@milkdown/ctx" "7.28.1"
+    "@milkdown/exception" "7.28.1"
+    "@milkdown/preset-commonmark" "7.28.1"
+    "@milkdown/prose" "7.28.1"
+    "@milkdown/transformer" "7.28.1"
+    "@milkdown/utils" "7.28.1"
     prosemirror-safari-ime-span "^1.0.1"
     remark-gfm "^4.0.1"
 
-"@milkdown/prose@7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/prose/-/prose-7.28.0.tgz#a00a8a24c67f12d1cfed11fcf397b516d6d50610"
-  integrity sha512-PuTnUFGU9bnfBI/DvoGgOG8yB5+idcwM/QmMh5fz6T58/CZcGO1ut8oCg15IPBobkfZ0TDyCgC8KT17x3/sleA==
-  dependencies:
-    "@milkdown/exception" "7.28.0"
-    prosemirror-changeset "^2.3.1"
-    prosemirror-commands "^1.7.1"
-    prosemirror-dropcursor "^1.8.2"
-    prosemirror-gapcursor "^1.4.0"
-    prosemirror-history "^1.5.0"
-    prosemirror-inputrules "^1.5.1"
-    prosemirror-keymap "^1.2.3"
-    prosemirror-model "^1.25.4"
-    prosemirror-schema-list "^1.5.1"
-    prosemirror-state "^1.4.4"
-    prosemirror-tables "^1.8.1"
-    prosemirror-transform "^1.10.5"
-    prosemirror-view "^1.41.3"
-
-"@milkdown/prose@7.28.1", "@milkdown/prose@^7.23.1":
+"@milkdown/prose@7.28.1", "@milkdown/prose@^7.28.1":
   version "7.28.1"
   resolved "https://registry.yarnpkg.com/@milkdown/prose/-/prose-7.28.1.tgz#acfbc379dd442b48628497a676942b0ceb2862ad"
   integrity sha512-TfFhFI+8dS96ih7AOVS6H1ykidQbb3DPR+VrrbrFrEf2d0EJw1vSkI6uO6NoxvmmJ8JLgZElsVQge/Km2L9CYA==
@@ -972,27 +908,15 @@
     prosemirror-transform "^1.10.5"
     prosemirror-view "^1.41.3"
 
-"@milkdown/theme-nord@^7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/theme-nord/-/theme-nord-7.28.0.tgz#11f3321267da7c1457b8bac18b407e022cb21220"
-  integrity sha512-miQijzksKaVNVdOSJ0VZEWtKELwB4lFv6SWr8bpPNslWed12kLt1tUsdTA/TsZN99fcxdcFtvKl+aIMSJSBHvQ==
+"@milkdown/theme-nord@^7.28.1":
+  version "7.28.1"
+  resolved "https://registry.yarnpkg.com/@milkdown/theme-nord/-/theme-nord-7.28.1.tgz#8120473626a26188da7bbdd60ecf728e53a17f2b"
+  integrity sha512-GPSeb0VfYhvDbo4Tnx5OUv7yc1YcwfmIW8KwGe49SQ4i8GThNVkdy1s2iGfCzOoj56620UPs+/XfJJ/vrOKKjw==
   dependencies:
-    "@milkdown/core" "7.28.0"
-    "@milkdown/ctx" "7.28.0"
-    "@milkdown/prose" "7.28.0"
+    "@milkdown/core" "7.28.1"
+    "@milkdown/ctx" "7.28.1"
+    "@milkdown/prose" "7.28.1"
     clsx "^2.0.0"
-
-"@milkdown/transformer@7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/transformer/-/transformer-7.28.0.tgz#b60585aa122244d5d3e02c74e77af3072ab03d12"
-  integrity sha512-+VDaR3+6cI5V64hhoRvsO11Qa18CkiKfxKoYEezLC12ZwvJAYr3kVPGRQas4Ff8H5+aEAbzi8Fv1zJc79zCZHA==
-  dependencies:
-    "@milkdown/exception" "7.28.0"
-    "@milkdown/prose" "7.28.0"
-    mdast-util-phrasing "^4.1.0"
-    mdast-util-to-markdown "^2.1.2"
-    remark "^15.0.1"
-    unified "^11.0.3"
 
 "@milkdown/transformer@7.28.1":
   version "7.28.1"
@@ -1006,19 +930,7 @@
     remark "^15.0.1"
     unified "^11.0.3"
 
-"@milkdown/utils@7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/utils/-/utils-7.28.0.tgz#4fe28a2d362ae96334b0b68878bd17f06d26b672"
-  integrity sha512-jIfJ3KHYSsnuFYWm+s4MmIDKIk7CKCoDeWoe0oAA81EtcfUtIxfRqEln2rytBb2UXORtrJXuij7fL54nTzzevw==
-  dependencies:
-    "@milkdown/core" "7.28.0"
-    "@milkdown/ctx" "7.28.0"
-    "@milkdown/exception" "7.28.0"
-    "@milkdown/prose" "7.28.0"
-    "@milkdown/transformer" "7.28.0"
-    nanoid "^6.0.0"
-
-"@milkdown/utils@7.28.1", "@milkdown/utils@^7.23.1":
+"@milkdown/utils@7.28.1", "@milkdown/utils@^7.28.1":
   version "7.28.1"
   resolved "https://registry.yarnpkg.com/@milkdown/utils/-/utils-7.28.1.tgz#cfe6d772bbd8468c287f7848133c7842414431bb"
   integrity sha512-zHktWHWkZL/xHmlY3k4edrrSZK1aerRX+XVOAggQZDjyVTA8wX0DKHhGph63hMWJ8ybVLJ21KYDo+UPtlY5fUw==
@@ -1030,12 +942,12 @@
     "@milkdown/transformer" "7.28.1"
     nanoid "^6.0.0"
 
-"@milkdown/vue@^7.28.0":
-  version "7.28.0"
-  resolved "https://registry.yarnpkg.com/@milkdown/vue/-/vue-7.28.0.tgz#d69864e3bb68917d365044cb410ccafd1eaadc2f"
-  integrity sha512-k765Wo+tme33qvZB++GXUl9c4MI5AjYJpPO7yrAHrtOUAiqSsuTdyJGNOdoNfrQDdmHLMo3SDD4HXETNW2LYwg==
+"@milkdown/vue@^7.28.1":
+  version "7.28.1"
+  resolved "https://registry.yarnpkg.com/@milkdown/vue/-/vue-7.28.1.tgz#3c9faa9455f558fbe8a59a1798e1e3d261a81675"
+  integrity sha512-b5+UtG91d3rYXx9CREjCDFktlepLzhFTBmWFyCaYZB5ALBv/e/ucXRxaAyH3FVQU7Vtt7NRJOht2hmUgBB0NMA==
   dependencies:
-    "@milkdown/core" "7.28.0"
+    "@milkdown/core" "7.28.1"
 
 "@napi-rs/lzma-linux-x64-gnu@1.5.1":
   version "1.5.1"
