@@ -24,7 +24,7 @@ tokenizer = []
 fast-test-kdf = []
 
 [dependencies]
-rand = "^0.8"
+rand = "^0.10"
 rsa = { workspace = true }
 der = { workspace = true }
 sha256 = { version = "^1", default-features = false }

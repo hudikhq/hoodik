@@ -99,7 +99,7 @@ dependencies = [
  "log",
  "memchr",
  "mime",
- "rand 0.8.6",
+ "rand 0.8.8",
  "serde",
  "serde_json",
  "serde_plain",
@@ -1467,7 +1467,7 @@ dependencies = [
  "num-traits",
  "opaque-ke",
  "pkcs8 0.10.2",
- "rand 0.8.6",
+ "rand 0.10.1",
  "rsa 0.10.0",
  "serde",
  "serde_json",
@@ -2419,7 +2419,7 @@ dependencies = [
  "libc",
  "percent-encoding",
  "qrcode",
- "rand 0.8.6",
+ "rand 0.8.8",
  "vc-ltl",
 ]
 
@@ -2647,7 +2647,7 @@ dependencies = [
  "log",
  "migration",
  "openssl",
- "rand 0.8.6",
+ "rand 0.10.1",
  "reqwest",
  "sea-orm",
  "serde",
@@ -3579,7 +3579,7 @@ dependencies = [
  "num-integer",
  "num-iter",
  "num-traits",
- "rand 0.8.6",
+ "rand 0.8.8",
  "smallvec",
  "zeroize",
 ]
@@ -3715,7 +3715,7 @@ dependencies = [
  "generic-array",
  "hkdf",
  "hmac 0.12.1",
- "rand 0.8.6",
+ "rand 0.8.8",
  "serde",
  "subtle",
  "voprf",
@@ -4354,9 +4354,9 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rand"
-version = "0.8.6"
+version = "0.8.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5ca0ecfa931c29007047d1bc58e623ab12e5590e8c7cc53200d5202b69266d8a"
+checksum = "e058c7de0b26af77780c769414d6257830bb240f3c38477dbc2c16e5f54d6d4c"
 dependencies = [
  "libc",
  "rand_chacha 0.3.1",
@@ -4669,7 +4669,7 @@ dependencies = [
  "borsh",
  "bytes",
  "num-traits",
- "rand 0.8.6",
+ "rand 0.8.8",
  "rand 0.9.5",
  "serde",
  "serde_json",
@@ -5445,7 +5445,7 @@ dependencies = [
  "memchr",
  "once_cell",
  "percent-encoding",
- "rand 0.8.6",
+ "rand 0.8.8",
  "rsa 0.9.10",
  "rust_decimal",
  "serde",
@@ -5489,7 +5489,7 @@ dependencies = [
  "memchr",
  "num-bigint",
  "once_cell",
- "rand 0.8.6",
+ "rand 0.8.8",
  "rust_decimal",
  "serde",
  "serde_json",
