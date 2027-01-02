@@ -24,6 +24,7 @@ impl Template {
     pub fn new(subject: &str, pre_header: &str) -> AppResult<Self> {
         let mut base = Handlebars::new();
         base.register_template_string("__base_template", include_str!("../assets/base.hbs"))?;
+        base.register_template_string("__base_content", "")?;
 
         let mut data = BTreeMap::new();
         data.insert("base_subject".to_string(), subject.to_string());
