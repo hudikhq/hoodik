@@ -30,7 +30,7 @@ pub struct HoodikCipherSuite;
 
 impl opaque_ke::CipherSuite for HoodikCipherSuite {
     type OprfCs = Ristretto255;
-    type KeyExchange = TripleDh<Ristretto255, sha2::Sha512>;
+    type KeyExchange = TripleDh<Ristretto255, sha2_opaque::Sha512>;
     type Ksf = Argon2<'static>;
 }
 

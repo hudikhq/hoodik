@@ -27,3 +27,4 @@ pub use sha256;
 mod utils;
 mod wasm;
 pub use wasm::*;
+mod known_answers;

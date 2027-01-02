@@ -22,7 +22,7 @@
 use base64::Engine;
 use error::{AppResult, Error};
 use futures::stream::{StreamExt, TryStreamExt};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use http::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, HOST};
 use http::{HeaderMap, HeaderName, HeaderValue, Method};
 use s3::signing;
