@@ -75,7 +75,7 @@ rcgen = "^0.14"
 # `sha2` is a normal dependency (re-exported), not a feature. Defaults keep
 # std, PKCS#1 PEM encoding, and the OS RNG.
 rsa = { version = "0.10", features = ["pkcs1v15"] }
-der = { version = "^0.6", features = ["derive", "oid", "alloc"] }
+der = { version = "^0.8", features = ["derive", "oid", "alloc"] }
 base64 = "^0.23"
 hex = "^0.4"
 # 12 drops the rsa 0.9 copy (RUSTSEC-2023-0071). There is no hmac-only
