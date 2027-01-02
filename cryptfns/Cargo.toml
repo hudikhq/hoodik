@@ -51,7 +51,7 @@ hkdf = "^0.12"
 hmac = "^0.12"
 sha2 = "^0.10"
 opaque-ke = { version = "^4", features = ["ristretto255", "argon2"] }
-argon2 = "^0.5"
+argon2 = "^0.6"
 # Post-quantum half of the hybrid file-key wrap. Pinned exactly and stripped to
 # the verified portable path: default-features off keeps `libcrux-traits` from
 # dragging `rand ^0.10` into the wasm graph, and `mlkem768` is the only set we
