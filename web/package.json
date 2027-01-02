@@ -94,7 +94,7 @@
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "tailwindcss": "^3.3.1",
-    "typescript": "~5.6.0",
+    "typescript": "~6.0.3",
     "vite": "^7.0.0",
     "vite-plugin-wasm": "^3.5.0",
     "vitest": "^4.0.0",
