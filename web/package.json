@@ -37,7 +37,7 @@
     "@openpgp/asmcrypto.js": "^2.3.3-0",
     "@vueuse/components": "^15.1.0",
     "@vueuse/core": "^15.1.0",
-    "@zip.js/zip.js": "^2.29.0",
+    "@zip.js/zip.js": "^2.31.0",
     "@zxcvbn-ts/core": "^4.3.0",
     "assert": "^2.0.0",
     "chart.js": "^4.6.4",
@@ -61,7 +61,7 @@
     "vue": "^3.5.48",
     "vue-chartjs": "^5.3.7",
     "vue-clipboard3": "^2.0.0",
-    "vue-i18n": "11.7.1",
+    "vue-i18n": "11.7.3",
     "vue-router": "^5.7.7",
     "vue3-pdf-app": "^1.0.3",
     "yup": "^1.0.2"

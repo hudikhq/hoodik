@@ -655,14 +655,14 @@
   resolved "https://registry.yarnpkg.com/@humanwhocodes/object-schema/-/object-schema-2.0.3.tgz#4a2868d75d6d6963e423bcf90b7fd1be343409d3"
   integrity sha512-93zYdMES/c1D69yZiKDBj0V24vqNzB/koF26KPaagAfd3P/4gUlh3Dys5ogAK+Exi9QyzlD8x/08Zt7wIKcDcA==
 
-"@intlify/core-base@11.7.1":
-  version "11.7.1"
-  resolved "https://registry.yarnpkg.com/@intlify/core-base/-/core-base-11.7.1.tgz#2508ad5e215d6a05d4c661dd13781da8bfb454aa"
-  integrity sha512-Tv2xq6qzJbAQfj38Nh/C3QBnaitg6Fr///kHJuk0fSojRMc4EVIcPpdssoczrP9fPjwFWmT23LRZfly9DVShng==
+"@intlify/core-base@11.7.3":
+  version "11.7.3"
+  resolved "https://registry.yarnpkg.com/@intlify/core-base/-/core-base-11.7.3.tgz#657234454393acf7ced48ea82c6e29a9320220c8"
+  integrity sha512-ImCqObvSuUB0Nn23fB8ui7gVSsVRKd69kbPNwsrnn3sulnJoo0JV3KtGuFRrbcEF9j8/+jd77wtuj/7YOF1a6Q==
   dependencies:
-    "@intlify/devtools-types" "11.7.1"
-    "@intlify/message-compiler" "11.7.1"
-    "@intlify/shared" "11.7.1"
+    "@intlify/devtools-types" "11.7.3"
+    "@intlify/message-compiler" "11.7.3"
+    "@intlify/shared" "11.7.3"
 
 "@intlify/core-base@^9.12.0":
   version "9.14.5"
@@ -672,13 +672,13 @@
     "@intlify/message-compiler" "9.14.5"
     "@intlify/shared" "9.14.5"
 
-"@intlify/devtools-types@11.7.1":
-  version "11.7.1"
-  resolved "https://registry.yarnpkg.com/@intlify/devtools-types/-/devtools-types-11.7.1.tgz#810258c9abb00528d423bdebd0c853b1ecfb83fd"
-  integrity sha512-wTzFMQugAWtHxLvWWb/jOANKClZQdjRQLmjnj2Bbb1hxl5BMUrMVdFmWzNaBz93+AWwMesl2120KSPTf4Qm6sw==
+"@intlify/devtools-types@11.7.3":
+  version "11.7.3"
+  resolved "https://registry.yarnpkg.com/@intlify/devtools-types/-/devtools-types-11.7.3.tgz#65b570fefed805388e66e91afe1331c7136c6179"
+  integrity sha512-qPpBGQr4hfDQGtVTknxQ/NzcYU8aSFFo5MuB3gATMwzEZjGYkGmJ/+zdHoTeQlw9ClGc/W9ZN/oiPqA7kFhwKQ==
   dependencies:
-    "@intlify/core-base" "11.7.1"
-    "@intlify/shared" "11.7.1"
+    "@intlify/core-base" "11.7.3"
+    "@intlify/shared" "11.7.3"
 
 "@intlify/eslint-plugin-vue-i18n@^3":
   version "3.2.0"
@@ -705,12 +705,12 @@
     vue-eslint-parser "^9.3.1"
     yaml-eslint-parser "^1.2.2"
 
-"@intlify/message-compiler@11.7.1":
-  version "11.7.1"
-  resolved "https://registry.yarnpkg.com/@intlify/message-compiler/-/message-compiler-11.7.1.tgz#11f01d9fb6d04ecd81ddea6c67def99fd2c1f0b4"
-  integrity sha512-2qsazOQJ0TsIJPhS1oYBSnZDGyl9OiMBPHPQghqqIXSJofMYnoy/Qu5XlEIKPNy/3EZE/0enOdGYXqy0HlXKsQ==
+"@intlify/message-compiler@11.7.3":
+  version "11.7.3"
+  resolved "https://registry.yarnpkg.com/@intlify/message-compiler/-/message-compiler-11.7.3.tgz#0647f4138acbfc5e7981610b9e203887ed1667d8"
+  integrity sha512-yNmSJP7QnwxMkYODkIthaKRJtJ0tkYGze4lgDuFHDf/GQo2LTWlt76RXlJhzn1N5BDtw70j+Uo756ZBSH8OCgQ==
   dependencies:
-    "@intlify/shared" "11.7.1"
+    "@intlify/shared" "11.7.3"
     source-map-js "^1.2.2"
 
 "@intlify/message-compiler@9.14.5", "@intlify/message-compiler@^9.12.0":
@@ -721,10 +721,10 @@
     "@intlify/shared" "9.14.5"
     source-map-js "^1.0.2"
 
-"@intlify/shared@11.7.1":
-  version "11.7.1"
-  resolved "https://registry.yarnpkg.com/@intlify/shared/-/shared-11.7.1.tgz#7491882f42400b2d4b490c9d40b06e8e85eff1d4"
-  integrity sha512-bChonuDl1a85lXOjxrVE1zjWkUhIp24DzYqzSxYw4EqD9t/h+VANLzbeU+IwVIEr2mVsdKfIVRtnIAvcTKDgMw==
+"@intlify/shared@11.7.3":
+  version "11.7.3"
+  resolved "https://registry.yarnpkg.com/@intlify/shared/-/shared-11.7.3.tgz#98e3a74b8bc2108f7c8e883a5d32191559f56efb"
+  integrity sha512-zWOW3tHZQii6RnE6RDlN2ZXE7f2Z9GDP2+BpSE7KMYS2D1gHtXBEWQRt+5v9aNhFNhBoFyLGP4EnMH1hzhVxoQ==
 
 "@intlify/shared@9.14.5":
   version "9.14.5"
@@ -1505,12 +1505,12 @@
     "@rolldown/pluginutils" "^1.1.2"
     "@vue/babel-plugin-jsx" "^2.0.1"
 
-"@vitejs/plugin-vue@6.0.11", "@vitejs/plugin-vue@^6.1.2":
-  version "6.0.11"
-  resolved "https://registry.yarnpkg.com/@vitejs/plugin-vue/-/plugin-vue-6.0.11.tgz#a4003b3e34f9a3d6808143778545b6c1fc1b69eb"
-  integrity sha512-m48lskIUJGlB6qUiYhDMI8nd2ngeidz2U4nKTjqI13cFMu5rH8JeEILPkDtK9Fk/TjBA2pkj8AlbenqDaKu+ww==
+"@vitejs/plugin-vue@6.1.2", "@vitejs/plugin-vue@^6.1.2":
+  version "6.1.2"
+  resolved "https://registry.yarnpkg.com/@vitejs/plugin-vue/-/plugin-vue-6.1.2.tgz#c235fb3bcc570422bf6df988f9db9733e0df9fe0"
+  integrity sha512-y8jggAgWIHNKA9/L15iEosqYrxIev4pj2akrYMfJ2VSLpLjRSJOakEj36g/QF1pxwN+I68B1PfayJ6kPREBdAA==
   dependencies:
-    "@rolldown/pluginutils" "^1.0.1"
+    "@rolldown/pluginutils" "^1.1.2"
 
 "@vitest/mocker@5.1.2":
   version "5.1.2"
@@ -1844,10 +1844,10 @@
   resolved "https://registry.yarnpkg.com/@vueuse/shared/-/shared-15.1.0.tgz#477e51994fcad14a2b35d82c68a380af5161ebf9"
   integrity sha512-JAbQLO+vOULt8MPR4oRbvstBuztTTMIX4LOfCGeBvp9JSgj5OppZDing3gKDrmlyUQvYYFSPIX4dxkfJgdsxWQ==
 
-"@zip.js/zip.js@^2.29.0":
-  version "2.29.0"
-  resolved "https://registry.yarnpkg.com/@zip.js/zip.js/-/zip.js-2.29.0.tgz#23ca20cdbb4dc2b2fe242a078065371d72ebcc00"
-  integrity sha512-RAgCRMFlqMW7punSG6UsDxlBQePfIlFR6dKLyVUS/TsLT0cO15Zjhl2HRL4g6Ca/580/QCGB4S5mvEsrVX+KHg==
+"@zip.js/zip.js@^2.31.0":
+  version "2.31.0"
+  resolved "https://registry.yarnpkg.com/@zip.js/zip.js/-/zip.js-2.31.0.tgz#7fa524eb3d37b9f118330511c3302753b4d3e382"
+  integrity sha512-Tt3ofH04l309hTLpFWtoLdo51b2lGz1/x6hWCgXtG09II+/5IVU0tWtODgzxwjuaD4RiypsWb9J6FjPW91zeiw==
 
 "@zxcvbn-ts/core@^4.3.0":
   version "4.3.0"
@@ -5476,14 +5476,14 @@ vue-eslint-parser@^9.3.1, vue-eslint-parser@^9.4.3:
     lodash "^4.17.21"
     semver "^7.3.6"
 
-vue-i18n@11.7.1:
-  version "11.7.1"
-  resolved "https://registry.yarnpkg.com/vue-i18n/-/vue-i18n-11.7.1.tgz#1b61b983df8d92d691592a5f4f6b2cfbea48121d"
-  integrity sha512-Q9BVEOP1jLBL+Xs/Euaraf37ovQZkbzjM9LT8coiYTotoAWH5WEPK6kAkKWaI7W1vyC/MK9q8Twqw9bjDLl/Ng==
+vue-i18n@11.7.3:
+  version "11.7.3"
+  resolved "https://registry.yarnpkg.com/vue-i18n/-/vue-i18n-11.7.3.tgz#511b79fb408f75d7fe45295e65a57cedeb6bf312"
+  integrity sha512-8x2BdXO4a4XCAxRsTcoCb+lO91VigtRTa7oUiQX1up0bAEJcz5utd3qEP30LVB9D1aG43k5wNBHyJGQRSXMn2Q==
   dependencies:
-    "@intlify/core-base" "11.7.1"
-    "@intlify/devtools-types" "11.7.1"
-    "@intlify/shared" "11.7.1"
+    "@intlify/core-base" "11.7.3"
+    "@intlify/devtools-types" "11.7.3"
+    "@intlify/shared" "11.7.3"
     "@vue/devtools-api" "^6.5.0"
 
 vue-router@^5.7.7:
